@@ -9,7 +9,27 @@ permissions:
   contents: read
 
 jobs:
+  # A squash merge of an up-to-date pull request puts the tree its CI passed on main, so the push's
+  # run skips testing it again. A pull request is never "verified", so it always runs everything.
+  verified:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      verified: ${{ steps.tree.outputs.verified }}
+    steps:
+      - id: tree
+        if: github.event_name == 'push'
+        uses: tinkerbench-studio/github-actions/verified-tree@486f314639210bb523a89ee8ede57e4c1d65e4c4 # v1.8.0
+        with:
+          workflow: ci.yml
+          gate: ci
+
   test:
+    needs: verified
+    if: needs.verified.outputs.verified != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +44,8 @@ jobs:
         run: go mod tidy -diff
 
   lint:
+    needs: verified
+    if: needs.verified.outputs.verified != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +57,8 @@ jobs:
           version: v2.5.0
 
   scripts:
+    needs: verified
+    if: needs.verified.outputs.verified != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +73,8 @@ jobs:
 
   # The tool is one binary per platform, so each target must keep building.
   build:
+    needs: verified
+    if: needs.verified.outputs.verified != 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -62,3 +88,16 @@ jobs:
           CGO_ENABLED: "0"
           TARGET: ${{ matrix.target }}
         run: GOOS="${TARGET%/*}" GOARCH="${TARGET#*/}" go build -o /dev/null ./cmd/secretferry
+
+  # The one result for the whole run, and the evidence verified-tree reads.
+  ci:
+    needs: [verified, test, lint, scripts, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case "$RESULTS" in *failure* | *cancelled*) exit 1 ;; esac

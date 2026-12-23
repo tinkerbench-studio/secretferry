@@ -20,6 +20,7 @@ CI also builds for linux, darwin and windows, each on amd64 and arm64, with `CGO
 
 ## Rules
 
+- Never change `version.json` in a pull request: the Release workflow raises it (README, "Releases").
 - A secret value is never an argument, a log line or part of an error message.
 - Tests use no network, token or real 1Password: `internal/testfake` and the fake `op`.
 - This repository is public: no account ids, vault names or other private details in it.
