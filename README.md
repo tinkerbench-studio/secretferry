@@ -23,13 +23,13 @@ account or a real 1Password vault**: try it on a throwaway secret in a sandbox a
 Linux and macOS:
 
 ```sh
-curl -fsSL https://github.com/maddiecs84/secretferry/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/maddiecs84/secretferry/releases/latest/download/install.ps1 | iex
+irm https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.ps1 | iex
 ```
 
 Each downloads the latest release for your platform (amd64 or arm64), checks it against the
@@ -40,16 +40,16 @@ release's `checksums.txt`, and installs it without needing administrator rights:
 To choose a version or a directory:
 
 ```sh
-curl -fsSL https://github.com/maddiecs84/secretferry/releases/latest/download/install.sh | SECRETFERRY_INSTALL_DIR=/usr/local/bin sh -s -- v0.1.0
+curl -fsSL https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.sh | SECRETFERRY_INSTALL_DIR=/usr/local/bin sh -s -- v0.1.0
 ```
 
 ```powershell
-Invoke-WebRequest https://github.com/maddiecs84/secretferry/releases/latest/download/install.ps1 -OutFile install.ps1
+Invoke-WebRequest https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.ps1 -OutFile install.ps1
 .\install.ps1 -Version v0.1.0 -InstallDir C:\tools   # add -NoPath to leave your PATH alone
 ```
 
-Or `go install github.com/maddiecs84/secretferry/cmd/secretferry@latest`, or download an archive
-from the [releases page](https://github.com/maddiecs84/secretferry/releases) and check it
+Or `go install github.com/tinkerbench-studio/secretferry/cmd/secretferry@latest`, or download an archive
+from the [releases page](https://github.com/tinkerbench-studio/secretferry/releases) and check it
 against `checksums.txt` yourself. `secretferry version` says which one you have.
 
 Releases are made by hand: from the Actions tab, run **Release** on `main` with a version such

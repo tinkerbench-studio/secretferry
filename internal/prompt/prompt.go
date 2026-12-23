@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/maddiecs84/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 )
 
 // ErrNoValue is what giving up (Ctrl-C, Ctrl-D, an empty pipe) ends in.

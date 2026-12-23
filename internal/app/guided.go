@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/maddiecs84/secretferry/internal/config"
-	"github.com/maddiecs84/secretferry/internal/ferry"
-	"github.com/maddiecs84/secretferry/internal/naming"
-	"github.com/maddiecs84/secretferry/internal/value"
+	"github.com/tinkerbench-studio/secretferry/internal/config"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/naming"
+	"github.com/tinkerbench-studio/secretferry/internal/value"
 )
 
 var errCancelled = ferry.Errorf("Cancelled; nothing was written.")

@@ -1,4 +1,4 @@
-module github.com/maddiecs84/secretferry
+module github.com/tinkerbench-studio/secretferry
 
 go 1.24
 

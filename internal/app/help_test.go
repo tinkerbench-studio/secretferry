@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/maddiecs84/secretferry/internal/config"
+	"github.com/tinkerbench-studio/secretferry/internal/config"
 )
 
 // helpHarness has nothing a command could use: no token, no configuration file, no terminal, no input.

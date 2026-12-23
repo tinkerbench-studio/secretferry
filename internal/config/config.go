@@ -14,9 +14,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/maddiecs84/secretferry/internal/ferry"
-	"github.com/maddiecs84/secretferry/internal/naming"
-	"github.com/maddiecs84/secretferry/internal/value"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/naming"
+	"github.com/tinkerbench-studio/secretferry/internal/value"
 )
 
 // FileName is what Find looks for, in the working directory and then each parent.

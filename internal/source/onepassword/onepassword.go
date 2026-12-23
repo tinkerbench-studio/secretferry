@@ -12,7 +12,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/maddiecs84/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 )
 
 // Binaries are tried in order: `op`, then `op.exe`, which is what WSL has (the

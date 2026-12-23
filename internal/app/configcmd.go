@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/maddiecs84/secretferry/internal/config"
-	"github.com/maddiecs84/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/config"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 )
 
 // dispatchConfig runs `secretferry config validate|init`. Neither needs a token,

@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/maddiecs84/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 )
 
 // Rule is a named check on a value.
