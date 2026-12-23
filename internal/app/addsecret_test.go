@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/maddiecs84/secretferry/internal/config"
-	"github.com/maddiecs84/secretferry/internal/testfake"
+	"github.com/tinkerbench-studio/secretferry/internal/config"
+	"github.com/tinkerbench-studio/secretferry/internal/testfake"
 )
 
 // addArgs is a valid add-secret command line for a signing key.

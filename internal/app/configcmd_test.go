@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/maddiecs84/secretferry/internal/testfake"
+	"github.com/tinkerbench-studio/secretferry/internal/testfake"
 )
 
 // configHarness has no token, no 1Password and a working directory of its own: the config

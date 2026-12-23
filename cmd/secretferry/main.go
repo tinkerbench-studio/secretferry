@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/maddiecs84/secretferry/internal/app"
+	"github.com/tinkerbench-studio/secretferry/internal/app"
 )
 
 // version is set at build time: -ldflags "-X main.version=v1.2.3".

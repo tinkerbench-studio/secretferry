@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/maddiecs84/secretferry/internal/testfake"
+	"github.com/tinkerbench-studio/secretferry/internal/testfake"
 )
 
 const (

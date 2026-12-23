@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs secretferry on Linux or macOS from a GitHub release.
 #
-#   curl -fsSL https://github.com/maddiecs84/secretferry/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.sh | sh
 #
 # To install a particular version, or somewhere else:
 #
@@ -12,7 +12,7 @@
 # Nothing here asks for a password or needs root: the default directory is ~/.local/bin.
 set -eu
 
-repo="maddiecs84/secretferry"
+repo="tinkerbench-studio/secretferry"
 base="${SECRETFERRY_BASE_URL:-https://github.com/$repo/releases}"
 version="${1:-${SECRETFERRY_VERSION:-}}"
 dir="${SECRETFERRY_INSTALL_DIR:-$HOME/.local/bin}"

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/maddiecs84/secretferry/internal/naming"
+	"github.com/tinkerbench-studio/secretferry/internal/naming"
 )
 
 // jstr is a JSON string. HTML characters are left alone: a pattern is not a web page.

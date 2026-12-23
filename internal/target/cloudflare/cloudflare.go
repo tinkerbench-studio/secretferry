@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/maddiecs84/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 )
 
 // MaxSecretBytes is Secrets Store's limit on a value.

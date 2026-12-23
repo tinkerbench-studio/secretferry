@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/maddiecs84/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 )
 
 var placeholder = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)

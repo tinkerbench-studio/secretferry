@@ -3,7 +3,7 @@
 Installs secretferry on Windows from a GitHub release.
 
 .DESCRIPTION
-  irm https://github.com/maddiecs84/secretferry/releases/latest/download/install.ps1 | iex
+  irm https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.ps1 | iex
 
 To install a particular version, or somewhere else, save the script and run it with parameters:
 
@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads far slower in Windows PowerShell
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$repo = 'maddiecs84/secretferry'
+$repo = 'tinkerbench-studio/secretferry'
 $base = if ($env:SECRETFERRY_BASE_URL) { $env:SECRETFERRY_BASE_URL } else { "https://github.com/$repo/releases" }
 
 $arch = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {

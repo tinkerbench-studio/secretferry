@@ -16,12 +16,12 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/maddiecs84/secretferry/internal/config"
-	"github.com/maddiecs84/secretferry/internal/ferry"
-	"github.com/maddiecs84/secretferry/internal/prompt"
-	"github.com/maddiecs84/secretferry/internal/source/onepassword"
-	"github.com/maddiecs84/secretferry/internal/target/cloudflare"
-	"github.com/maddiecs84/secretferry/internal/value"
+	"github.com/tinkerbench-studio/secretferry/internal/config"
+	"github.com/tinkerbench-studio/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/prompt"
+	"github.com/tinkerbench-studio/secretferry/internal/source/onepassword"
+	"github.com/tinkerbench-studio/secretferry/internal/target/cloudflare"
+	"github.com/tinkerbench-studio/secretferry/internal/value"
 )
 
 // Env is everything the commands touch outside themselves, so a test can

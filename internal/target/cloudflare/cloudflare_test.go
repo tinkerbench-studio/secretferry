@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/maddiecs84/secretferry/internal/testfake"
+	"github.com/tinkerbench-studio/secretferry/internal/testfake"
 )
 
 func env(vars map[string]string) func(string) string {
