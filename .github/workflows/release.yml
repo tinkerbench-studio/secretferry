@@ -1,59 +1,136 @@
 name: Release
+# A dispatched run is named by its release input, so it can be told from the others.
+run-name: ${{ inputs.release && format('Release {0}', inputs.release) || 'Release' }}
 
-# Run by hand from the Actions tab, on main. It tests the commit, builds a binary for
-# each platform, tags the commit with the version you give and publishes a GitHub
-# release with the binaries, their checksums and generated release notes.
+# version.json on main holds the last full release, and a pull request never changes it.
+#   A push to main that changes the tool publishes v<next patch>-pre.<n>, a prerelease.
+#   A run on demand (Tick-it, or `gh workflow run Release -f part=patch`) raises the version by
+#   the part, commits it to main, tags it and publishes the release.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version to release, such as v0.1.0 (vMAJOR.MINOR.PATCH, or with a -rc.1 style suffix)"
+      part:
+        description: The part of the version to raise
+        type: choice
+        options: [patch, minor, major]
         required: true
+        default: patch
+      sha:
+        description: Optional. The commit to release; it must be main's head
         type: string
-      prerelease:
-        description: "Mark the release as a pre-release"
         required: false
-        default: false
-        type: boolean
+      release:
+        description: Optional. A name shown in the run's name
+        type: string
+        required: false
 
 permissions:
   contents: read
 
+# Prereleases and releases run one at a time, so their numbers do not clash.
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'pull_request' && format('release-check-{0}', github.ref) || 'release' }}
   cancel-in-progress: false
 
 jobs:
-  verify:
+  version-check:
+    name: Version
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: tinkerbench-studio/github-actions/version-check@486f314639210bb523a89ee8ede57e4c1d65e4c4 # v1.8.0
+        with:
+          copies: version.json
+
+  # Decides what, if anything, to release. Every refusal comes before anything is committed,
+  # tagged or pushed. The inputs reach the steps only through env.
+  plan:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      raised: ${{ steps.raise.outputs.raised }}
+      tag: v${{ steps.raise.outputs.version }}
+      sha: ${{ steps.head.outputs.sha }}
+      last: ${{ steps.last.outputs.tag }}
     steps:
       - name: Only from main
         env:
           REF: ${{ github.ref }}
         run: |
           if [ "$REF" != "refs/heads/main" ]; then
-            echo "Releases are made from main; this run is on $REF." >&2
-            exit 1
-          fi
-      - name: The version is well formed
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          if ! printf '%s' "$VERSION" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
-            echo "The version must look like v1.2.3 or v1.2.3-rc.1." >&2
+            echo "::error::Refused: this run is on $REF, not on main."
             exit 1
           fi
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           fetch-depth: 0
-      - name: The tag is new
+          fetch-tags: true
+      - name: The commit to release
+        id: head
         env:
-          VERSION: ${{ inputs.version }}
+          SHA: ${{ inputs.sha }}
         run: |
-          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
-            echo "$VERSION already exists; pick a new version." >&2
+          if [ -n "$SHA" ] && [ "$(git rev-parse --verify --quiet "$SHA^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::Refused: sha $SHA is not main's head $(git rev-parse HEAD)."
             exit 1
           fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Find the last full release
+        id: last
+        run: |
+          tag="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -Ev -- '-' | head -n 1 || true)"
+          if [ -z "$tag" ]; then
+            echo "::error::Refused: there is no full release tag to raise from."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-list -n 1 "$tag")" >> "$GITHUB_OUTPUT"
+      - name: Work out the version
+        id: raise
+        uses: tinkerbench-studio/github-actions/version-raise@486f314639210bb523a89ee8ede57e4c1d65e4c4 # v1.8.0
+        with:
+          copies: version.json
+          paths: |
+            /cmd/**
+            /internal/**
+            /go.mod
+            /go.sum
+            /install.sh
+            /install.ps1
+          before: ${{ github.event_name == 'push' && github.event.before || steps.last.outputs.commit }}
+          part: ${{ inputs.part || 'patch' }}
+          prerelease: ${{ github.event_name == 'push' && 'pre' || '' }}
+      - name: Refuse a release with nothing in it, or a tag that exists
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RAISED: ${{ steps.raise.outputs.raised }}
+          VERSION: ${{ steps.raise.outputs.version }}
+          LAST: ${{ steps.last.outputs.tag }}
+        run: |
+          if [ "$RAISED" != "true" ]; then
+            echo "::error::Refused: the tool has not changed since $LAST."
+            exit 1
+          fi
+          if git rev-parse --verify --quiet "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Refused: the tag v$VERSION already exists."
+            exit 1
+          fi
+
+  verify:
+    needs: plan
+    if: needs.plan.outputs.raised == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -63,13 +140,15 @@ jobs:
       - run: go test -race -count=1 ./...
 
   build:
-    needs: verify
+    needs: [plan, verify]
     runs-on: ubuntu-latest
     strategy:
       matrix:
         target: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64, windows/arm64]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -77,7 +156,7 @@ jobs:
         env:
           CGO_ENABLED: "0"
           TARGET: ${{ matrix.target }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.plan.outputs.tag }}
         run: |
           os="${TARGET%/*}"
           arch="${TARGET#*/}"
@@ -100,13 +179,16 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  release:
-    needs: build
+  publish:
+    needs: [plan, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           pattern: secretferry-*
@@ -119,7 +201,7 @@ jobs:
         run: cp install.sh install.ps1 dist/
       - name: Write the notes' header
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.plan.outputs.tag }}
           REPO: ${{ github.repository }}
         run: |
           {
@@ -140,26 +222,32 @@ jobs:
             echo "Or download the archive for your platform below, check it against \`checksums.txt\`, unpack it and put \`secretferry\` on your \`PATH\`. Or build it: \`go install github.com/${REPO}/cmd/secretferry@${VERSION}\`."
             echo
           } > header.md
-      - name: Publish
+      # A prerelease's version commit is on no branch: only its tag is pushed. A release's goes to
+      # main first, so a merge that landed during the build refuses it before anything is tagged.
+      - name: Commit, tag and publish
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          PRERELEASE: ${{ inputs.prerelease }}
-          SHA: ${{ github.sha }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          LAST: ${{ needs.plan.outputs.last }}
+          EVENT: ${{ github.event_name }}
         run: |
-          flags=()
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
-          gh release create "$VERSION" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SHA" \
-            --title "$VERSION" \
-            --notes-file header.md \
-            --generate-notes \
-            "${flags[@]}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '{\n  "version": "%s"\n}\n' "${TAG#v}" > version.json
+          git commit -m "Release $TAG" version.json
+          if [ "$EVENT" = push ]; then
+            flags=(--prerelease --latest=false)
+          else
+            git push origin HEAD:main
+            flags=(--latest --notes-start-tag "$LAST")
+          fi
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+          gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file header.md --generate-notes "${flags[@]}"
 
   # The installers are only trustworthy if they work on the release they ship with.
   smoke:
-    needs: release
+    needs: [plan, publish]
     strategy:
       fail-fast: false
       matrix:
@@ -169,7 +257,7 @@ jobs:
       - name: Install with the published script
         if: runner.os != 'Windows'
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.plan.outputs.tag }}
           SECRETFERRY_INSTALL_DIR: ${{ runner.temp }}/bin
         run: |
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/install.sh" | sh -s -- "$VERSION"
@@ -180,7 +268,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.plan.outputs.tag }}
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'bin'
           $script = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:VERSION/install.ps1"

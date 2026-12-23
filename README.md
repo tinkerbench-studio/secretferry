@@ -52,10 +52,21 @@ Or `go install github.com/tinkerbench-studio/secretferry/cmd/secretferry@latest`
 from the [releases page](https://github.com/tinkerbench-studio/secretferry/releases) and check it
 against `checksums.txt` yourself. `secretferry version` says which one you have.
 
-Releases are made by hand: from the Actions tab, run **Release** on `main` with a version such
-as `v0.1.0`. It tests the commit, builds every platform, tags it, publishes the release with
-generated notes (the pull requests merged since the last release), and then installs it on
-Linux, macOS and Windows with the published scripts as a check.
+### Releases
+
+[`version.json`](version.json) holds the last full release. A pull request never changes it (CI's
+**Version** check fails one that does).
+
+- A merge to `main` that changes the tool (`cmd/`, `internal/`, the Go module or an install
+  script) publishes a prerelease such as `v0.2.1-pre.1`. It is never marked latest, so the
+  install commands above skip it; pass its version to install it.
+- A full release is cut on demand with a part, `patch`, `minor` or `major`: from Tick-it, or with
+  `gh workflow run Release -f part=patch`. It raises `version.json` on `main`, tags the commit and
+  publishes the release. Its notes list the pull requests merged since the last full release.
+
+Both test the commit, build every platform, publish with checksums, and then install the result on
+Linux, macOS and Windows with the published scripts as a check. The workflows use the shared
+actions of [tinkerbench-studio/github-actions](https://github.com/tinkerbench-studio/github-actions).
 
 You also need:
 

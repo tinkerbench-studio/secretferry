@@ -1,4 +1,7 @@
 {
   "mergeChecks": [],
-  "steward": { "quiet": true }
+  "steward": { "quiet": true },
+  "releases": {
+    "workflow": "release.yml"
+  }
 }
