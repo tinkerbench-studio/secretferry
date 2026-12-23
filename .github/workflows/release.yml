@@ -92,6 +92,11 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-list -n 1 "$tag")" >> "$GITHUB_OUTPUT"
+      # The tags are what has been released: a release made any other way must not be raised from twice.
+      - name: Raise from the last full release's version
+        env:
+          LAST: ${{ steps.last.outputs.tag }}
+        run: printf '{\n  "version": "%s"\n}\n' "${LAST#v}" > version.json
       - name: Work out the version
         id: raise
         uses: tinkerbench-studio/github-actions/version-raise@486f314639210bb523a89ee8ede57e4c1d65e4c4 # v1.8.0

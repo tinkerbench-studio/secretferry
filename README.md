@@ -54,8 +54,9 @@ against `checksums.txt` yourself. `secretferry version` says which one you have.
 
 ### Releases
 
-[`version.json`](version.json) holds the last full release. A pull request never changes it (CI's
-**Version** check fails one that does).
+The release tags say what has been released, and the next version is raised from the latest full
+one. [`version.json`](version.json) is written by the Release workflow: a pull request never changes
+it (CI's **Version** check fails one that does).
 
 - A merge to `main` that changes the tool (`cmd/`, `internal/`, the Go module or an install
   script) publishes a prerelease such as `v0.2.1-pre.1`. It is never marked latest, so the
