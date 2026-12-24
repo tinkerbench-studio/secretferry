@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/tinkerbench-studio/secretferry/internal/config"
 	"github.com/tinkerbench-studio/secretferry/internal/testfake"
@@ -131,8 +132,8 @@ func TestSetAndRotateSayWhereAValueGoesBeforeReadingIt(t *testing.T) {
 
 func TestTheDestinationLinesEscapeWhatATerminalWouldActOn(t *testing.T) {
 	// U+009B starts a terminal control sequence, and U+202E reverses the text after it.
-	for _, odd := range []string{"a\u009b2Jb", "a\u202eb", "a\nb", "a\x1bb"} {
-		if got := printable(odd); strings.ContainsAny(got, "\u009b\u202e\n\x1b") {
+	for _, odd := range []string{"a\u009b2Jb", "a\u202eb", "a\nb", "a\x1bb", "a\x9bb"} {
+		if got := printable(odd); strings.ContainsAny(got, "\u009b\u202e\n\x1b") || !utf8.ValidString(got) {
 			t.Errorf("printable(%q) = %q", odd, got)
 		}
 	}

@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -477,9 +478,10 @@ func announce(env Env, cfg *config.Config, name string, dest destination) {
 }
 
 // printable is s as it is, or quoted with escapes when it holds a character that could move the
-// cursor, start a new line or reorder the text on a terminal.
+// cursor, start a new line or reorder the text on a terminal, or a byte that is not UTF-8, which a
+// terminal may act on by itself.
 func printable(s string) string {
-	if strings.IndexFunc(s, func(r rune) bool { return !strconv.IsPrint(r) }) >= 0 {
+	if !utf8.ValidString(s) || strings.IndexFunc(s, func(r rune) bool { return !strconv.IsPrint(r) }) >= 0 {
 		return strconv.Quote(s)
 	}
 	return s
