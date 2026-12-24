@@ -8,11 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 	"github.com/tinkerbench-studio/secretferry/internal/naming"
@@ -97,6 +99,9 @@ type Secret struct {
 	RotateWarning string `json:"rotateWarning"`
 	// Target writes the secret somewhere other than Cloudflare Secrets Store.
 	Target *Target `json:"target"`
+	// CreateURL is the web page where a person makes the value, such as a new token page. It is
+	// printed and opened before the value is asked for on a terminal.
+	CreateURL string `json:"createUrl"`
 }
 
 // ValueRule is a rule and, optionally, the message a failure shows.
@@ -234,6 +239,10 @@ func (c *Config) validate() error {
 				}
 			}
 		}
+		if s.CreateURL != "" && !validCreateURL(s.CreateURL) {
+			// Not quoted: an address with user info may hold a password.
+			return ferry.Errorf("secret %q: createUrl must be an https address with a host, no user info and no spaces", s.Kind)
+		}
 		if s.Target != nil {
 			if err := s.Target.validate(); err != nil {
 				return ferry.Errorf("secret %q: %v", s.Kind, err)
@@ -252,6 +261,16 @@ func (c *Config) validate() error {
 		return err
 	}
 	return c.checkDistinct()
+}
+
+// validCreateURL reports whether s is safe to print and to hand to a browser: an https address
+// with a host, no user info, and nothing a terminal would not show as itself.
+func validCreateURL(s string) bool {
+	if strings.IndexFunc(s, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsGraphic(r) }) >= 0 {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil
 }
 
 // checkDistinct refuses two kinds that produce the same name: Match takes the

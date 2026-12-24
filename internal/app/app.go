@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/tinkerbench-studio/secretferry/internal/browser"
 	"github.com/tinkerbench-studio/secretferry/internal/config"
 	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 	"github.com/tinkerbench-studio/secretferry/internal/prompt"
@@ -55,6 +56,9 @@ type Env struct {
 	// Random is where generated values come from; nil means crypto/rand.
 	Random  io.Reader
 	Version string
+	// OpenURL opens an entry's createUrl in the browser before its value is asked for; nil
+	// means none is opened.
+	OpenURL func(address string) error
 	// Update checks for a newer release and installs it; nil means no check and no upgrade.
 	Update *update.Client
 	// OutputIsTerminal says whether standard output and error both reach a person. Nil means no.
@@ -75,6 +79,7 @@ func DefaultEnv(version string) Env {
 		WranglerToken:   cloudflare.WranglerAuthToken,
 		GHToken:         github.CLIAuthToken,
 		Version:         version,
+		OpenURL:         browser.Open,
 		Update: &update.Client{
 			BaseURL:    update.Releases,
 			HTTP:       &http.Client{},
@@ -336,11 +341,29 @@ func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name 
 		if opts.autoGenerate && kind.Generate != "" && cfg.OnePassword.Vault != "" {
 			hint = "; Enter to have secretferry make one"
 		}
+		offerCreatePage(env, kind)
 		raw, err := readValue(env, fmt.Sprintf("Value for %s (typed characters are not shown%s): ", name, hint))
 		if err != nil {
 			return "", nil, err
 		}
 		return blankIsAbsent(raw)
+	}
+}
+
+// offerCreatePage sends the person who is about to be prompted to the page where the value is
+// made. It does nothing when the kind names none, or when standard input is not a terminal, as
+// then nobody is prompted. The address is printed first, so a browser that does not open costs
+// a copy and paste and not the run.
+func offerCreatePage(env Env, kind *config.Kind) {
+	if kind.CreateURL == "" || env.StdinIsTerminal == nil || !env.StdinIsTerminal() {
+		return
+	}
+	_, _ = fmt.Fprintf(env.Stderr, "Make the value here: %s\n", kind.CreateURL)
+	if env.OpenURL == nil {
+		return
+	}
+	if err := env.OpenURL(kind.CreateURL); err != nil {
+		_, _ = io.WriteString(env.Stderr, "Could not open a browser; open that address yourself.\n")
 	}
 }
 

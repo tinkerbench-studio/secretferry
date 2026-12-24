@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -317,5 +318,65 @@ func TestRawIsTheFileAsWrittenNotAsDefaulted(t *testing.T) {
 	}
 	if cfg.Raw.Source != "" || cfg.Raw.OnePassword.ItemTitle != "" || cfg.Raw.Cloudflare.Scopes != nil {
 		t.Errorf("Raw picked up defaults the file never said: %+v", cfg.Raw)
+	}
+}
+
+func TestCreateURL(t *testing.T) {
+	load := func(address string) (*Config, error) {
+		quoted, err := json.Marshal(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return Parse([]byte(`{"secrets":[{"kind":"k","name":"n","createUrl":`+string(quoted)+`}]}`), "test.json")
+	}
+	for _, address := range []string{
+		"https://github.com/settings/tokens/new?scopes=read:packages&description=acme",
+		"https://example.com",
+		"https://example.com:8443/new#form",
+		"HTTPS://example.com/",
+	} {
+		cfg, err := load(address)
+		if err != nil {
+			t.Errorf("%q: %v", address, err)
+			continue
+		}
+		if cfg.Kinds[0].CreateURL != address {
+			t.Errorf("%q was read as %q", address, cfg.Kinds[0].CreateURL)
+		}
+		// A file written back keeps it.
+		again, err := Parse([]byte(Render(cfg.Raw)), "test.json")
+		if err != nil || again.Kinds[0].CreateURL != address {
+			t.Errorf("%q does not survive Render: %v", address, err)
+		}
+	}
+	for name, address := range map[string]string{ //nolint:gosec // addresses that are refused, not credentials
+		"http":              "http://example.com/",
+		"no scheme":         "example.com/new",
+		"another scheme":    "file:///etc/passwd",
+		"a script":          "javascript:alert(1)",
+		"opaque":            "https:example.com",
+		"no host":           "https:///new",
+		"only a port":       "https://:443/new",
+		"a user":            "https://someone@example.com/",
+		"a password":        "https://someone:hunter2@example.com/",
+		"an empty user":     "https://@example.com/",
+		"a space":           "https://example.com/a b",
+		"a leading space":   " https://example.com/",
+		"a line break":      "https://example.com/\n",
+		"an escape":         "https://example.com/\x1b[2J",
+		"a C1 control":      "https://example.com/\u009b2J",
+		"a direction mark":  "https://example.com/\u202egnp",
+		"not an address":    "https://exa%zzmple.com/",
+		"only the protocol": "https://",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := load(address)
+			if err == nil || !strings.Contains(err.Error(), `secret "k": createUrl must be`) {
+				t.Fatalf("%q: error = %v", address, err)
+			}
+			if strings.Contains(err.Error(), "hunter2") {
+				t.Errorf("the error quotes the address: %v", err)
+			}
+		})
 	}
 }

@@ -22,10 +22,20 @@ parent, or you pass <code>--config &lt;file&gt;</code> to any command. Unknown f
 <h2 id="fields"><a href="#fields">Fields</a></h2>
 <div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th><th>Set by</th></tr></thead><tbody><tr><td><code>source</code></td><td>Where <code>set</code> and <code>rotate</code> read a value from without <code>--source</code>: <code>prompt</code> (default), <code>stdin</code> or <code>1password</code>, which needs a vault and also makes <code>deploy-key</code> use the key in 1Password; <code>prompt</code> and <code>stdin</code> do not apply to it.</td><td>by hand</td></tr><tr><td><code>cloudflare.accountId</code></td><td>The 32-character account id, needed for secrets with no <code>target</code>. <code>CLOUDFLARE_ACCOUNT_ID</code> overrides it.</td><td><code>config init --account</code></td></tr><tr><td><code>cloudflare.scopes</code></td><td>Which services may bind a new secret. Default <code>["workers"]</code>.</td><td>by hand</td></tr><tr><td><code>onePassword.vault</code></td><td>The vault that holds backups. Needed by <code>provision</code>, the <code>1password</code> source and deploy keys kept in 1Password.</td><td><code>config init --vault</code></td></tr><tr><td><code>onePassword.itemTitle</code></td><td>The title of a secret's or a deploy key's item; <code>{name}</code> is the secret's name, or <code>owner/repository/name</code> for a deploy key. Default <code>secretferry - {name}</code>.</td><td>by hand</td></tr></tbody></table></div>
 <h2 id="secrets"><a href="#secrets">Secrets</a></h2>
-<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th><th><code>config add-secret</code> flag</th></tr></thead><tbody><tr><td><code>secrets[].kind</code></td><td>The short name <code>--secret</code> takes.</td><td><code>--kind</code></td></tr><tr><td><code>secrets[].name</code></td><td>A name template such as <code>acme-{env}-signing-key</code>.</td><td><code>--template</code></td></tr><tr><td><code>secrets[].params</code></td><td>A regular expression for each <code>{placeholder}</code>, which a value must match in full.</td><td><code>--pattern</code></td></tr><tr><td><code>secrets[].value.rule</code></td><td><code>any</code>, <code>base64-32</code>, <code>base64url-32</code>, <code>p256-jwk</code>, <code>printable</code> or <code>regex:&lt;pattern&gt;</code>.</td><td><code>--rule</code></td></tr><tr><td><code>secrets[].value.message</code></td><td>Replaces the default text when the rule fails. Must not contain a value.</td><td><code>--message</code></td></tr><tr><td><code>secrets[].generate</code></td><td><code>base64-32</code>, <code>base64url-32</code> or <code>p256-jwk</code>. Leave out for a key someone else issues.</td><td><code>--generate</code></td></tr><tr><td><code>secrets[].defaults</code></td><td>The values <code>provision</code> uses for a placeholder when <code>--param</code> gives none; one secret per combination.</td><td><code>--default</code></td></tr><tr><td><code>secrets[].rotateWarning</code></td><td>What replacing this secret loses, shown when <code>rotate</code> is not confirmed.</td><td><code>--rotate-warning</code></td></tr><tr><td><code>secrets[].target</code></td><td>Writes the secret to <a href="github-secrets.html">GitHub</a> instead of Cloudflare Secrets Store.</td><td>by hand</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th><th><code>config add-secret</code> flag</th></tr></thead><tbody><tr><td><code>secrets[].kind</code></td><td>The short name <code>--secret</code> takes.</td><td><code>--kind</code></td></tr><tr><td><code>secrets[].name</code></td><td>A name template such as <code>acme-{env}-signing-key</code>.</td><td><code>--template</code></td></tr><tr><td><code>secrets[].params</code></td><td>A regular expression for each <code>{placeholder}</code>, which a value must match in full.</td><td><code>--pattern</code></td></tr><tr><td><code>secrets[].value.rule</code></td><td><code>any</code>, <code>base64-32</code>, <code>base64url-32</code>, <code>p256-jwk</code>, <code>printable</code> or <code>regex:&lt;pattern&gt;</code>.</td><td><code>--rule</code></td></tr><tr><td><code>secrets[].value.message</code></td><td>Replaces the default text when the rule fails. Must not contain a value.</td><td><code>--message</code></td></tr><tr><td><code>secrets[].generate</code></td><td><code>base64-32</code>, <code>base64url-32</code> or <code>p256-jwk</code>. Leave out for a key someone else issues.</td><td><code>--generate</code></td></tr><tr><td><code>secrets[].defaults</code></td><td>The values <code>provision</code> uses for a placeholder when <code>--param</code> gives none; one secret per combination.</td><td><code>--default</code></td></tr><tr><td><code>secrets[].rotateWarning</code></td><td>What replacing this secret loses, shown when <code>rotate</code> is not confirmed.</td><td><code>--rotate-warning</code></td></tr><tr><td><code>secrets[].createUrl</code></td><td>The web page where a person makes the value, <a href="#create-url">opened before the prompt</a>. Any target.</td><td>by hand</td></tr><tr><td><code>secrets[].target</code></td><td>Writes the secret to <a href="github-secrets.html">GitHub</a> instead of Cloudflare Secrets Store.</td><td>by hand</td></tr></tbody></table></div>
 <p>The <code>deployKeys</code> fields are under <a href="deploy-keys.html#fields">GitHub deploy keys</a>.
 No command changes or removes a secret: edit the JSON and run <code>secretferry config validate</code>,
 which also suits CI.</p>
+<h2 id="create-url"><a href="#create-url">The page a value is made on</a></h2>
+<p>Some values only a person can make, on a web page: no API creates a classic GitHub token. Give the entry a
+<code>createUrl</code>, whatever its target, and when <code>set</code> or <code>rotate</code> is about to ask for the
+value at a terminal it prints the address and tries to open it in your browser. A classic token page can be
+pre-filled with its scopes and name:</p>
+<div class="code"><pre><code>"createUrl": "https://github.com/settings/tokens/new?scopes=read:packages&amp;description=acme-packages-token"</code></pre></div>
+<p>No browser is opened when the value comes from standard input or 1Password, when <code>provision</code> makes or
+reuses it, or when the entry has no <code>createUrl</code>. If no browser opens (on Linux and other Unix systems
+that needs <code>DISPLAY</code> or <code>WAYLAND_DISPLAY</code>), open the printed address yourself; the run goes on.
+The address is printed and saved in the file, so put nothing secret in it.</p>
 <h2 id="naming"><a href="#naming">Naming conventions</a></h2>
 <p>The templates are the convention, and the tool enforces them: <code>set</code>, <code>rotate</code> and
 <code>provision</code> refuse a name no template produces, so a typo cannot write a secret under another
@@ -33,7 +43,9 @@ environment's name, and <code>check</code> finds secrets in a target that the co
 <h2 id="checked"><a href="#checked">What is checked on load</a></h2>
 <p>Whichever command you run, these are refused: a <code>generate</code> form that fails its own
 <code>value.rule</code>, two secrets whose templates produce the same name, a <code>source</code> of
-<code>1password</code> with no vault, a <a href="github-secrets.html#checked">target that is wrong</a>, and any unrecognised field.</p>
+<code>1password</code> with no vault, a <a href="github-secrets.html#checked">target that is wrong</a>, a
+<code>createUrl</code> that is not an <code>https</code> address with a host, no user name or password and no spaces,
+and any unrecognised field.</p>
 <h2 id="example"><a href="#example">A complete example</a></h2>
 <div class="code"><div class="cap">examples/secretferry.json</div><pre><code>{
   "cloudflare": {
@@ -79,7 +91,8 @@ environment's name, and <code>check</code> finds secrets in a target that the co
       "kind": "packages-token",
       "name": "acme-packages-token",
       "target": { "type": "github", "repository": "acme/widgets", "store": "dependabot", "secret": "PACKAGES_TOKEN" },
-      "value": { "rule": "printable" }
+      "value": { "rule": "printable" },
+      "createUrl": "https://github.com/settings/tokens/new?scopes=read:packages&amp;description=acme-packages-token"
     },
     {
       "kind": "release-token",
