@@ -35,9 +35,11 @@ $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads fa
 $repo = 'tinkerbench-studio/secretferry'
 $base = if ($env:SECRETFERRY_BASE_URL) { $env:SECRETFERRY_BASE_URL } else { "https://github.com/$repo/releases" }
 
-$arch = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
-    'X64' { 'amd64' }
-    'Arm64' { 'arm64' }
+# Not RuntimeInformation: PSReadLine 2.0.0 defines its own type of that name, with an empty OSArchitecture.
+# PROCESSOR_ARCHITEW6432 is the machine's processor, set only in a 32-bit process on 64-bit Windows.
+$arch = switch ($(if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE })) {
+    'AMD64' { 'amd64' }
+    'ARM64' { 'arm64' }
     default { throw "There is no build for the $_ processor." }
 }
 

@@ -71,6 +71,30 @@ jobs:
           [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors)
           if ($errors) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
 
+  # Runs this tree's install.ps1 against the latest release, in both PowerShells.
+  windows-install:
+    needs: verified
+    if: needs.verified.outputs.verified != 'true'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.ps1 installs
+        shell: ${{ matrix.shell }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+          if (-not $version) { throw 'no release found' }
+          $dir = Join-Path $env:RUNNER_TEMP 'bin'
+          .\install.ps1 -Version $version -InstallDir $dir -NoPath
+          $out = & (Join-Path $dir 'secretferry.exe') version
+          Write-Host $out
+          if ("$out" -notlike "*$version*") { throw 'wrong version' }
+
   # The tool is one binary per platform, so each target must keep building.
   build:
     needs: verified
@@ -91,7 +115,7 @@ jobs:
 
   # The one result for the whole run, and the evidence verified-tree reads.
   ci:
-    needs: [verified, test, lint, scripts, build]
+    needs: [verified, test, lint, scripts, windows-install, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
