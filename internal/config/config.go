@@ -1,5 +1,5 @@
 // Package config reads a project's secretferry.json: which account and vault
-// it uses, and the naming convention and value rule of each kind of secret.
+// it uses, and the naming convention, value rule and target of each kind of secret.
 // Nothing project-specific lives in the tool itself.
 package config
 
@@ -62,7 +62,7 @@ type File struct {
 	DeployKeys  []DeployKey `json:"deployKeys"`
 }
 
-// Cloudflare is where secrets are written.
+// Cloudflare is where a secret with no target is written.
 type Cloudflare struct {
 	// AccountID is the 32-character account id. CLOUDFLARE_ACCOUNT_ID overrides it.
 	AccountID string `json:"accountId"`
@@ -95,6 +95,8 @@ type Secret struct {
 	Defaults map[string][]string `json:"defaults"`
 	// RotateWarning says what replacing the value loses, so rotation asks for the name twice.
 	RotateWarning string `json:"rotateWarning"`
+	// Target writes the secret somewhere other than Cloudflare Secrets Store.
+	Target *Target `json:"target"`
 }
 
 // ValueRule is a rule and, optionally, the message a failure shows.
@@ -232,9 +234,21 @@ func (c *Config) validate() error {
 				}
 			}
 		}
+		if s.Target != nil {
+			if err := s.Target.validate(); err != nil {
+				return ferry.Errorf("secret %q: %v", s.Kind, err)
+			}
+			// Each name of a template would be written over the one GitHub secret.
+			if len(template.Params()) > 0 {
+				return ferry.Errorf("secret %q: the name of a secret with a target has no {placeholder}; declare one secret for each place it goes", s.Kind)
+			}
+		}
 		c.Kinds = append(c.Kinds, &Kind{Secret: s, Template: template, Rule: rule})
 	}
 	if err := c.validateDeployKeys(); err != nil {
+		return err
+	}
+	if err := c.checkDestinations(); err != nil {
 		return err
 	}
 	return c.checkDistinct()

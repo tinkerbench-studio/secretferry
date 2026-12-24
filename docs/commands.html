@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Commands · secretferry</title>
-<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub without the value ever being an argument or a log line.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,7 @@
 <a class="skip" href="#content">Skip to content</a>
 <header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
 <div class="layout">
-<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html" aria-current="page">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html" aria-current="page">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="github-secrets.html">GitHub secrets</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
 <main id="content">
 <h1>Commands</h1>
 <p class="lead">This is the text each command prints for <code>--help</code>. Help needs no configuration,
@@ -20,18 +20,18 @@ token, network or 1Password.</p>
 <p class="jump"><a href="#set"><code>set</code></a> <a href="#rotate"><code>rotate</code></a> <a href="#provision"><code>provision</code></a> <a href="#list"><code>list</code></a> <a href="#check"><code>check</code></a> <a href="#deploy-key"><code>deploy-key</code></a> <a href="#config-init"><code>config init</code></a> <a href="#config-add-secret"><code>config add-secret</code></a> <a href="#config-validate"><code>config validate</code></a> <a href="#upgrade"><code>upgrade</code></a> <a href="#version"><code>version</code></a></p>
 <h2 id="overview"><a href="#overview">secretferry</a></h2>
 <div class="code"><pre><code>secretferry moves a secret from where it is kept (1Password) to where it is used
-(Cloudflare Secrets Store), without the value ever being an argument, a log line or
-an error message. It also makes SSH deploy keys for GitHub Actions.
+(Cloudflare Secrets Store, or a GitHub Actions or Dependabot secret), without the
+value ever being an argument, a log line or an error message. It also makes SSH
+deploy keys for GitHub Actions.
 
 Usage:
   secretferry &lt;command&gt; [options]
 
 Commands:
-  set        Set a new secret in Cloudflare Secrets Store.
+  set        Set a new secret in Cloudflare Secrets Store, or on GitHub.
   rotate     Replace a secret's value for good.
   list       List the secrets in the store: names only, sorted.
-  check      Find secrets in the store that no name template in the
-             configuration produces.
+  check      Find secrets in a target that the configuration does not name.
   provision  Make keys, back each up in 1Password, check the copy reads back,
              then set it.
   deploy-key Make an SSH deploy key and put its private half in an Actions
@@ -52,13 +52,15 @@ Environment:
   CLOUDFLARE_API_TOKEN    A token with the account permission Secrets Store: Edit. If it is
                           not set and wrangler is on your PATH, 'wrangler auth token' is used.
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
-  GH_TOKEN                For deploy-key: a token with admin access to the repository.
-                          GITHUB_TOKEN is used next, then 'gh auth token'.
+  GH_TOKEN                For deploy-key (a token with admin access to the repository)
+                          and secrets with a GitHub target (the permission Environments
+                          or Dependabot secrets). GITHUB_TOKEN is used next, then
+                          'gh auth token'.
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 
 Exit status: 0 on success, 1 on an error, 2 when run with no arguments.</code></pre></div>
-<h2 id="set"><a href="#set">set</a></h2><div class="code"><pre><code>Set a new secret in Cloudflare Secrets Store.
+<h2 id="set"><a href="#set">set</a></h2><div class="code"><pre><code>Set a new secret in Cloudflare Secrets Store, or on GitHub.
 
 Usage:
   secretferry set (--name &lt;name&gt; | --secret &lt;kind&gt; [--param &lt;placeholder&gt;=&lt;value&gt; ...])
@@ -92,8 +94,14 @@ Options:
 The value is never an argument, so it is not in a process list or a shell
 history. A secret that is already set is refused: use rotate to replace it.
 
-Cloudflare never shows a stored value again, so make your copy before it is
-set (secretferry provision and --auto-generate do that for you).
+Neither Cloudflare nor GitHub shows a stored value again, so make your copy
+before it is set (secretferry provision and --auto-generate do that for you).
+
+A secret with a "target" in the configuration goes to GitHub instead, as an
+Actions environment secret or a Dependabot secret. That needs GH_TOKEN,
+GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
+fine-grained token the repository permission Environments or Dependabot
+secrets, read and write.
 
 Examples:
   secretferry set --name acme-sandbox-01-signing-key
@@ -133,6 +141,12 @@ Rotating overwrites the stored value in place. What depended on the old value
 stays unreadable unless the old value was kept somewhere else. The
 configuration's rotateWarning says what that is for each secret.
 
+A secret with a "target" in the configuration goes to GitHub instead, as an
+Actions environment secret or a Dependabot secret. That needs GH_TOKEN,
+GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
+fine-grained token the repository permission Environments or Dependabot
+secrets, read and write.
+
 Examples:
   secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key
   secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key --source 1password</code></pre></div><h2 id="provision"><a href="#provision">provision</a></h2><div class="code"><pre><code>Make keys, back each up in 1Password, check the copy reads back, then set it.
@@ -157,8 +171,14 @@ Options:
 For each name, in order: it uses the 1Password item if an earlier run made one
 (never a second), otherwise makes the key in the secret's generate form and
 saves it; reads the item back and stops unless it matches; then sets it in
-Secrets Store unless it is already there. It is safe to run again after a
-failure.
+Secrets Store, or in its GitHub target, unless it is already there. It is safe
+to run again after a failure.
+
+A secret with a "target" in the configuration goes to GitHub instead, as an
+Actions environment secret or a Dependabot secret. That needs GH_TOKEN,
+GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
+fine-grained token the repository permission Environments or Dependabot
+secrets, read and write.
 
 Needs onePassword.vault in the configuration and the 1Password CLI (op) signed
 in.
@@ -181,8 +201,15 @@ Cloudflare never returns a value, so there is none to show. It lists every
 secret in the account's store, whether or not the configuration names it: use
 check for that.
 
+Where secrets have a GitHub "target", it then lists, under a heading, every
+name in each GitHub store a target names; GitHub returns no value either, and
+Secrets Store is not asked when every secret has a target. That needs
+GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
+fine-grained token the repository permission Environments or Dependabot
+secrets (read is enough).
+
 Examples:
-  secretferry list</code></pre></div><h2 id="check"><a href="#check">check</a></h2><div class="code"><pre><code>Find secrets in the store that no name template in the configuration produces.
+  secretferry list</code></pre></div><h2 id="check"><a href="#check">check</a></h2><div class="code"><pre><code>Find secrets in a target that the configuration does not name.
 
 Usage:
   secretferry check
@@ -193,8 +220,17 @@ Options:
                    each parent).
   --help           Show this help.
 
-Exits 1 and lists them if there are any: they are secrets this tool would not
-have let you write, such as one under another project's name or a typo.
+In Secrets Store those are the names no name template produces, and those of a
+secret with a target (Secrets Store is not asked when every secret has a
+target); in each GitHub store a target names, the secrets that no target and
+no deploy key sets. Exits 1 and lists them if there are any: they are secrets
+this tool would not have let you write, such as one under another project's
+name or a typo.
+
+A secret with a "target" in the configuration is checked on GitHub. That needs
+GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
+fine-grained token the repository permission Environments or Dependabot
+secrets (read is enough).
 
 Examples:
   secretferry check</code></pre></div><h2 id="deploy-key"><a href="#deploy-key">deploy-key</a></h2><div class="code"><pre><code>Make an SSH deploy key and put its private half in an Actions secret.
@@ -327,8 +363,9 @@ Options:
   --help           Show this help.
 
 Loads the file, which checks every rule in it, and shows each secret's name
-form, value rule and the names provision would make. Exits 1 with the reason
-if the file is wrong, so it suits CI. Needs no token, network or 1Password.
+form, value rule, target and the names provision would make. Exits 1 with the
+reason if the file is wrong, so it suits CI. Needs no token, network or
+1Password.
 
 Examples:
   secretferry config validate

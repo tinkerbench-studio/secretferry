@@ -31,13 +31,25 @@ func chooseDeployKey(cfg *config.Config, opts *options) (config.DeployKey, error
 }
 
 func connectGitHub(env Env, repository string) (*github.Repo, error) {
-	token, from, err := github.ResolveToken(env.Getenv, env.GHToken)
+	token, err := githubToken(env)
 	if err != nil {
 		return nil, err
+	}
+	return githubRepo(env, token, repository), nil
+}
+
+func githubToken(env Env) (string, error) {
+	token, from, err := github.ResolveToken(env.Getenv, env.GHToken)
+	if err != nil {
+		return "", err
 	}
 	if from == github.FromCLI {
 		_, _ = io.WriteString(env.Stderr, "Using the token from `gh auth token`.\n")
 	}
+	return token, nil
+}
+
+func githubRepo(env Env, token, repository string) *github.Repo {
 	repo := github.New(token, repository)
 	if env.HTTP != nil {
 		repo.HTTP = env.HTTP
@@ -45,7 +57,7 @@ func connectGitHub(env Env, repository string) (*github.Repo, error) {
 	if env.GitHubURL != "" {
 		repo.BaseURL = env.GitHubURL
 	}
-	return repo, nil
+	return repo
 }
 
 func accessName(write bool) string {

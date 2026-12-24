@@ -34,12 +34,21 @@ var (
 	docSource = flagDoc{"source", "source", "Where to read the value from: prompt (the default: typed or pasted at a prompt that shows nothing, or standard input when there is no terminal), stdin (standard input to the end, even at a terminal) or 1password (the item the configuration names). The configuration's \"source\" sets a different default."}
 )
 
+// targetNote is what every command that writes a secret says about targets.
+const targetNote = "A secret with a \"target\" in the configuration goes to GitHub instead, as an Actions environment secret or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Environments or Dependabot secrets, read and write."
+
+// readTargetNote is the token a command that only reads GitHub targets needs.
+const readTargetNote = "That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Environments or Dependabot secrets (read is enough)."
+
+// listTargetNote is what list adds for GitHub targets.
+const listTargetNote = "Where secrets have a GitHub \"target\", it then lists, under a heading, every name in each GitHub store a target names; GitHub returns no value either, and Secrets Store is not asked when every secret has a target. " + readTargetNote
+
 // commandDocs is every command's help. A test holds each entry to the options its command accepts, and
 // every example to options that exist, so this cannot say what the command does not do.
 var commandDocs = []commandDoc{
 	{
 		name:    "set",
-		summary: "Set a new secret in Cloudflare Secrets Store.",
+		summary: "Set a new secret in Cloudflare Secrets Store, or on GitHub.",
 		usage: []string{
 			"secretferry set (--name <name> | --secret <kind> [--param <placeholder>=<value> ...])\n" +
 				"                [--source <source>] [--auto-generate]",
@@ -50,7 +59,8 @@ var commandDocs = []commandDoc{
 		},
 		notes: []string{
 			"The value is never an argument, so it is not in a process list or a shell history. A secret that is already set is refused: use rotate to replace it.",
-			"Cloudflare never shows a stored value again, so make your copy before it is set (secretferry provision and --auto-generate do that for you).",
+			"Neither Cloudflare nor GitHub shows a stored value again, so make your copy before it is set (secretferry provision and --auto-generate do that for you).",
+			targetNote,
 		},
 		examples: []string{
 			"secretferry set --name acme-sandbox-01-signing-key",
@@ -72,6 +82,7 @@ var commandDocs = []commandDoc{
 		},
 		notes: []string{
 			"Rotating overwrites the stored value in place. What depended on the old value stays unreadable unless the old value was kept somewhere else. The configuration's rotateWarning says what that is for each secret.",
+			targetNote,
 		},
 		examples: []string{
 			"secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key",
@@ -85,16 +96,18 @@ var commandDocs = []commandDoc{
 		flags:   []flagDoc{docConfig},
 		notes: []string{
 			"Cloudflare never returns a value, so there is none to show. It lists every secret in the account's store, whether or not the configuration names it: use check for that.",
+			listTargetNote,
 		},
 		examples: []string{"secretferry list"},
 	},
 	{
 		name:    "check",
-		summary: "Find secrets in the store that no name template in the configuration produces.",
+		summary: "Find secrets in a target that the configuration does not name.",
 		usage:   []string{"secretferry check"},
 		flags:   []flagDoc{docConfig},
 		notes: []string{
-			"Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
+			"In Secrets Store those are the names no name template produces, and those of a secret with a target (Secrets Store is not asked when every secret has a target); in each GitHub store a target names, the secrets that no target and no deploy key sets. Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
+			"A secret with a \"target\" in the configuration is checked on GitHub. " + readTargetNote,
 		},
 		examples: []string{"secretferry check"},
 	},
@@ -112,7 +125,8 @@ var commandDocs = []commandDoc{
 			{"param", "placeholder=value", "A value for a placeholder. Repeat for several values; each combination is provisioned."},
 		},
 		notes: []string{
-			"For each name, in order: it uses the 1Password item if an earlier run made one (never a second), otherwise makes the key in the secret's generate form and saves it; reads the item back and stops unless it matches; then sets it in Secrets Store unless it is already there. It is safe to run again after a failure.",
+			"For each name, in order: it uses the 1Password item if an earlier run made one (never a second), otherwise makes the key in the secret's generate form and saves it; reads the item back and stops unless it matches; then sets it in Secrets Store, or in its GitHub target, unless it is already there. It is safe to run again after a failure.",
+			targetNote,
 			"Needs onePassword.vault in the configuration and the 1Password CLI (op) signed in.",
 		},
 		examples: []string{
@@ -199,7 +213,7 @@ var commandDocs = []commandDoc{
 		usage:   []string{"secretferry config validate"},
 		flags:   []flagDoc{docConfig},
 		notes: []string{
-			"Loads the file, which checks every rule in it, and shows each secret's name form, value rule and the names provision would make. Exits 1 with the reason if the file is wrong, so it suits CI. Needs no token, network or 1Password.",
+			"Loads the file, which checks every rule in it, and shows each secret's name form, value rule, target and the names provision would make. Exits 1 with the reason if the file is wrong, so it suits CI. Needs no token, network or 1Password.",
 		},
 		examples: []string{"secretferry config validate", "secretferry config validate --config path/to/secretferry.json"},
 	},
@@ -318,8 +332,9 @@ func configHelp() string {
 func overview() string {
 	var b strings.Builder
 	b.WriteString("secretferry moves a secret from where it is kept (1Password) to where it is used\n")
-	b.WriteString("(Cloudflare Secrets Store), without the value ever being an argument, a log line or\n")
-	b.WriteString("an error message. It also makes SSH deploy keys for GitHub Actions.\n\n")
+	b.WriteString("(Cloudflare Secrets Store, or a GitHub Actions or Dependabot secret), without the\n")
+	b.WriteString("value ever being an argument, a log line or an error message. It also makes SSH\n")
+	b.WriteString("deploy keys for GitHub Actions.\n\n")
 	b.WriteString("Usage:\n  secretferry <command> [options]\n\nCommands:\n")
 	rows := [][2]string{}
 	for _, name := range []string{"set", "rotate", "list", "check", "provision", "deploy-key"} {
@@ -353,8 +368,10 @@ Environment:
   CLOUDFLARE_API_TOKEN    A token with the account permission Secrets Store: Edit. If it is
                           not set and wrangler is on your PATH, 'wrangler auth token' is used.
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
-  GH_TOKEN                For deploy-key: a token with admin access to the repository.
-                          GITHUB_TOKEN is used next, then 'gh auth token'.
+  GH_TOKEN                For deploy-key (a token with admin access to the repository)
+                          and secrets with a GitHub target (the permission Environments
+                          or Dependabot secrets). GITHUB_TOKEN is used next, then
+                          'gh auth token'.
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 

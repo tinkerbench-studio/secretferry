@@ -74,6 +74,9 @@ func runValidate(env Env, opts *options) ([]string, error) {
 			"    value:     "+k.Rule.Spec(),
 			"    generates: "+generates,
 		)
+		if k.Target != nil {
+			lines = append(lines, "    target:    GitHub, "+(&githubSecret{target: *k.Target}).place())
+		}
 		if missing := k.MissingDefaults(); len(missing) > 0 {
 			var flags []string
 			for _, param := range missing {
@@ -109,7 +112,7 @@ func runValidate(env Env, opts *options) ([]string, error) {
 	}
 
 	// Things that are not wrong in the file but will stop a command that needs them.
-	if cfg.Cloudflare.AccountID == "" && strings.TrimSpace(env.Getenv("CLOUDFLARE_ACCOUNT_ID")) == "" {
+	if cfg.UsesCloudflare() && cfg.Cloudflare.AccountID == "" && strings.TrimSpace(env.Getenv("CLOUDFLARE_ACCOUNT_ID")) == "" {
 		lines = append(lines, "Note: no Cloudflare account; set cloudflare.accountId or CLOUDFLARE_ACCOUNT_ID before set, rotate, list, check or provision.")
 	}
 	if cfg.OnePassword.Vault == "" {
@@ -159,7 +162,7 @@ func runInit(env Env, opts *options) ([]string, error) {
 
 	lines := []string{fmt.Sprintf("Wrote %s with no secrets in it.", path)}
 	if opts.account == "" {
-		lines = append(lines, "Add cloudflare.accountId (or set CLOUDFLARE_ACCOUNT_ID) before using it.")
+		lines = append(lines, "Add cloudflare.accountId (or set CLOUDFLARE_ACCOUNT_ID) before writing to Cloudflare.")
 	}
 	if opts.vault == "" {
 		lines = append(lines, "Add onePassword.vault to use provision or --source 1password.")

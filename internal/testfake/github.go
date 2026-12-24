@@ -5,8 +5,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,36 +24,54 @@ type GitHubKey struct {
 	ReadOnly bool   `json:"read_only"`
 }
 
-// GitHub is an in-memory repository with one Actions environment. Unlike the real API it
-// keeps what a secret decrypts to, so a test can check what was sent.
+// GitHub is an in-memory repository with one Actions environment and Dependabot secrets, each
+// with its own public key. Unlike the real API it keeps what a secret decrypts to, so a test
+// can check what was sent.
 type GitHub struct {
 	Server      *httptest.Server
 	Repository  string
 	Environment string
 	Token       string
 
-	mu      sync.Mutex
-	public  *[32]byte
-	private *[32]byte
-	nextID  int64
+	mu             sync.Mutex
+	environmentKey sealingPair
+	dependabotKey  sealingPair
+	nextID         int64
 
-	Keys    []GitHubKey
-	Secrets map[string]string
+	Keys []GitHubKey
+	// Secrets is the environment's secrets, Dependabot the repository's Dependabot secrets.
+	Secrets    map[string]string
+	Dependabot map[string]string
 	// Log is each request that changes something, as "METHOD path", in order.
 	Log []string
 	// Bodies is every request body as it arrived.
 	Bodies []string
-	// Fail answers 500 to a request whose "METHOD path" starts with it.
-	Fail string
+	// Fail answers 500, or FailStatus, to a request whose "METHOD path" starts with it.
+	Fail       string
+	FailStatus int
+	// FailMessage is what that answer says, in place of "Server Error".
+	FailMessage string
 }
 
-// NewGitHub starts the fake.
-func NewGitHub(repository, environment, token string) *GitHub {
+type sealingPair struct {
+	id      string
+	public  *[32]byte
+	private *[32]byte
+}
+
+func newSealingPair(id string) sealingPair {
 	public, private, err := box.GenerateKey(rand.Reader)
 	if err != nil {
 		panic(err)
 	}
-	g := &GitHub{Repository: repository, Environment: environment, Token: token, public: public, private: private, nextID: 1, Secrets: map[string]string{}}
+	return sealingPair{id: id, public: public, private: private}
+}
+
+// NewGitHub starts the fake.
+func NewGitHub(repository, environment, token string) *GitHub {
+	g := &GitHub{Repository: repository, Environment: environment, Token: token, nextID: 1,
+		environmentKey: newSealingPair("k1"), dependabotKey: newSealingPair("k2"),
+		Secrets: map[string]string{}, Dependabot: map[string]string{}}
 	g.Server = httptest.NewServer(http.HandlerFunc(g.serve))
 	return g
 }
@@ -105,17 +125,38 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		g.Log = append(g.Log, line)
 	}
 	if g.Fail != "" && strings.HasPrefix(line, g.Fail) {
-		refuse(w, 500, "Server Error")
+		status, message := 500, "Server Error"
+		if g.FailStatus != 0 {
+			status = g.FailStatus
+		}
+		if g.FailMessage != "" {
+			message = g.FailMessage
+		}
+		refuse(w, status, message)
 		return
 	}
 
-	secrets := "/environments/" + g.Environment + "/secrets/"
+	secrets, store, key := "/environments/"+g.Environment+"/secrets/", g.Secrets, g.environmentKey
+	// Dependabot's secrets work like an environment's, under their own path and key.
+	if strings.HasPrefix(path, "/dependabot/secrets") {
+		secrets, store, key = "/dependabot/secrets/", g.Dependabot, g.dependabotKey //nolint:gosec // a path, a map and a test key pair
+	}
 	switch {
 	case line == "GET "+secrets+"public-key":
-		answer(w, 200, map[string]string{"key_id": "k1", "key": base64.StdEncoding.EncodeToString(g.public[:])})
+		answer(w, 200, map[string]string{"key_id": key.id, "key": base64.StdEncoding.EncodeToString(key.public[:])})
+	case line == "GET "+strings.TrimSuffix(secrets, "/"):
+		names := slices.Sorted(maps.Keys(store))
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		size, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+		from := min((page-1)*size, len(names))
+		listed := []map[string]string{}
+		for _, name := range names[from:min(from+size, len(names))] {
+			listed = append(listed, map[string]string{"name": name})
+		}
+		answer(w, 200, map[string]any{"total_count": len(names), "secrets": listed})
 	case strings.HasPrefix(path, secrets) && r.Method == http.MethodGet:
 		name := strings.TrimPrefix(path, secrets)
-		if _, ok := g.Secrets[name]; !ok {
+		if _, ok := store[name]; !ok {
 			refuse(w, 404, "Not Found")
 			return
 		}
@@ -127,12 +168,12 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.Unmarshal(raw, &body)
 		sealed, err := base64.StdEncoding.DecodeString(body.Encrypted)
-		value, opened := box.OpenAnonymous(nil, sealed, g.public, g.private)
-		if err != nil || !opened || body.KeyID != "k1" {
+		value, opened := box.OpenAnonymous(nil, sealed, key.public, key.private)
+		if err != nil || !opened || body.KeyID != key.id {
 			refuse(w, 422, "Bad encryption")
 			return
 		}
-		g.Secrets[strings.TrimPrefix(path, secrets)] = string(value)
+		store[strings.TrimPrefix(path, secrets)] = string(value)
 		w.WriteHeader(201)
 	case line == "GET /keys":
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))

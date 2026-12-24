@@ -311,6 +311,13 @@ Cloudflare never returns a value, so there is none to show. It lists every
 secret in the account's store, whether or not the configuration names it: use
 check for that.
 
+Where secrets have a GitHub "target", it then lists, under a heading, every
+name in each GitHub store a target names; GitHub returns no value either, and
+Secrets Store is not asked when every secret has a target. That needs
+GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
+fine-grained token the repository permission Environments or Dependabot
+secrets (read is enough).
+
 Examples:
   secretferry list
 `
