@@ -80,7 +80,7 @@ You also need:
   `wrangler login`, secretferry will borrow that login when no token is set; wrangler is never
   required, and that login may lack the permission;
 - the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`, or `op.exe` under WSL),
-  signed in, for `provision`, `--source 1password` and a deploy key with a `onePasswordItem`.
+  signed in, for `provision`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
 
 ## Getting help
 
@@ -350,42 +350,38 @@ a title that another machine's key has.
 
 ### Keeping the key in 1Password
 
-This is opt-in, per deploy key. Name an SSH Key item, and set `onePassword.vault`:
-
-```json
-{
-  "onePassword": { "vault": "Acme" },
-  "deployKeys": [
-    {
-      "name": "release",
-      "repository": "acme/widgets",
-      "environment": "release",
-      "secret": "RELEASE_DEPLOY_KEY",
-      "onePasswordItem": "acme release deploy key",
-      "createItem": true
-    }
-  ]
-}
-```
-
-`deploy-key` then uses that item's key instead of making its own, so the item is the copy. With no
-such item it stops, unless `createItem` is `true`: then **1Password generates** an ed25519 key as a
-new item (the `op` CLI does not document importing one made elsewhere), and it is read back before
-GitHub is written to. The private key is read from `op`'s output and goes only into the secret.
-
-**An item that is already there is used as it is, never regenerated**, even with `createItem` and
-`--replace`, and the output says so. So an item holding an old key puts that key back on GitHub. For
-a new key, set `onePasswordItem` to a title no item has, with `createItem: true` (or change the
-item's key in 1Password), and run:
+This is opt-in, and asked for the same way as for a secret, with `onePassword.vault` set:
 
 ```sh
-secretferry deploy-key --key release --replace
+secretferry deploy-key --key release --source 1password                   # use the key in the item
+secretferry deploy-key --key release --source 1password --auto-generate   # generate the item if there is none
+```
+
+A configuration `"source": "1password"` does what `--source 1password` does. `--auto-generate` alone
+also uses the item, as that is where what it makes is saved. With none of these, a new key is made
+and no copy kept, as before.
+
+The item is an **SSH Key** item titled by `onePassword.itemTitle`, with `owner/repository/name` for
+`{name}`: `secretferry - acme/widgets/release`. To use an item you already have, give its title as
+the key's `onePasswordItem`; a key that sets it always uses the item, with no flag.
+
+`--auto-generate` has **1Password generate** an ed25519 key (the `op` CLI does not document importing
+one made elsewhere), and it is read back before GitHub is written to. The private key is read from
+`op`'s output and goes only into the secret.
+
+**An item that is already there is used as it is, never regenerated**, even with `--auto-generate`
+and `--replace`, and the output says so. So an item holding an old key puts that key back on GitHub.
+For a new key, change the item's key in 1Password, or rename or archive the item and add
+`--auto-generate`, then run:
+
+```sh
+secretferry deploy-key --key release --source 1password --replace
 secretferry deploy-key --key release --check
 ```
 
-If a run fails after the item was made, GitHub does not have the item's key yet, or the secret does
-not: run it again with `--replace`, which uses the same item. If the item's key is already the deploy
-key with that title, `--replace` sets the secret again and keeps the deploy key. It changes nothing on GitHub if the item's key is there under another title or with
+If a run fails after the item was made, run it again with `--replace`, which uses the same item. If
+the item's key is already the deploy key with that title, `--replace` sets the secret again and keeps
+the deploy key. It changes nothing on GitHub if the item's key is there under another title or with
 other access.
 
 To check that the repository's deploy key is still the one in the item:
@@ -411,8 +407,7 @@ This handling of SSH Key items has been tested against a fake `op`, **not a real
 | `deployKeys[].secret` | The environment secret that gets the private key, such as `RELEASE_DEPLOY_KEY`. |
 | `deployKeys[].title` | The deploy key's title on GitHub. Default `secretferry: <environment>/<secret>`. |
 | `deployKeys[].write` | `true` lets the key push. Default `false`: read only. |
-| `deployKeys[].onePasswordItem` | The title of an SSH Key item in `onePassword.vault` whose key is used. Default: none, and a new key is made with no copy. |
-| `deployKeys[].createItem` | `true` has 1Password generate that item when there is none. Default `false`. |
+| `deployKeys[].onePasswordItem` | The title of the key's SSH Key item, if not the one `onePassword.itemTitle` gives. A key that sets it always uses the item. |
 
 There is no `config` command for these: edit the JSON and run `secretferry config validate`.
 `set`, `rotate` and `provision` write to Cloudflare only.
@@ -449,7 +444,7 @@ secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github
 | `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`. |
 | `cloudflare.accountId` | The 32-character account id. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
 | `cloudflare.scopes` | Which services may bind a new secret. Default `["workers"]`. |
-| `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and `deployKeys[].onePasswordItem`. |
+| `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and deploy keys kept in 1Password. |
 | `onePassword.itemTitle` | A secret's item title; `{name}` is the secret's name. Default `secretferry - {name}`. |
 | `secrets[].kind` | The short name `--secret` takes. `add-secret --kind` |
 | `secrets[].name` | A name template such as `acme-{env}-signing-key`. `add-secret --template` |

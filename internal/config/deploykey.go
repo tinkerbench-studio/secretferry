@@ -23,11 +23,9 @@ type DeployKey struct {
 	Title string `json:"title"`
 	// Write lets the key push. Without it the key can only read.
 	Write bool `json:"write"`
-	// OnePasswordItem, if set, is the title of the SSH Key item in onePassword.vault whose
-	// key is used. Without it a key is made for this run and no copy is kept.
+	// OnePasswordItem is the title of this key's SSH Key item in onePassword.vault, in place
+	// of the one onePassword.itemTitle gives. A key that names its item always uses it.
 	OnePasswordItem string `json:"onePasswordItem"`
-	// CreateItem has 1Password generate the key as a new item of that title when there is none.
-	CreateItem bool `json:"createItem"`
 }
 
 // DefaultTitle is the deploy key's title when the configuration gives none. It says where
@@ -78,9 +76,6 @@ func (c *Config) validateDeployKeys() error {
 		if hasControl(k.Title) {
 			return ferry.Errorf("deploy key %q: title must be one line", k.Name)
 		}
-		if k.CreateItem && k.OnePasswordItem == "" {
-			return ferry.Errorf("deploy key %q: createItem needs onePasswordItem", k.Name)
-		}
 		if k.OnePasswordItem != "" {
 			if c.OnePassword.Vault == "" {
 				return ferry.Errorf("deploy key %q: onePasswordItem needs onePassword.vault", k.Name)
@@ -110,6 +105,16 @@ func (c *Config) validateDeployKeys() error {
 	}
 	c.DeployKeys = keys
 	return nil
+}
+
+// DeployKeyItemTitle is the title of the deploy key's 1Password item: the one it names, else
+// the onePassword.itemTitle template with owner/repository/name for {name}, so that keys of
+// different repositories in one vault do not share an item.
+func (c *Config) DeployKeyItemTitle(k DeployKey) string {
+	if k.OnePasswordItem != "" {
+		return k.OnePasswordItem
+	}
+	return c.ItemTitle(k.Repository + "/" + k.Name)
 }
 
 // DeployKey returns the deploy key declared under this short name.

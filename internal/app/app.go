@@ -617,7 +617,7 @@ var commandFlags = map[string][]string{
 	"check":     {"config"},
 	"provision": {"config", "name", "secret", "param"},
 
-	"deploy-key": {"config", "key", "replace", "check"},
+	"deploy-key": {"config", "key", "source", "auto-generate", "replace", "check"},
 
 	"config validate": {"config"},
 	"config init":     {"config", "account", "vault"},

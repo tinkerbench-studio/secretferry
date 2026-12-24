@@ -104,11 +104,7 @@ func runValidate(env Env, opts *options) ([]string, error) {
 			"    title:      "+k.Title,
 		)
 		if k.OnePasswordItem != "" {
-			item := "    1Password:  " + k.OnePasswordItem
-			if k.CreateItem {
-				item += " (generated if there is none)"
-			}
-			lines = append(lines, item)
+			lines = append(lines, "    1Password:  "+k.OnePasswordItem)
 		}
 	}
 

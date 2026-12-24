@@ -69,17 +69,17 @@ func TestDeployKeyUsesTheKeyInTheItem(t *testing.T) {
 }
 
 func TestValidateShowsTheItem(t *testing.T) {
-	h, _, op := itemHarness(t, `,"createItem":true`)
+	h, _, op := itemHarness(t, "")
 	h.stdout.Reset()
-	if code := h.runPlain("config", "validate", "--config", h.config); code != 0 || !strings.Contains(h.stdout.String(), itemName+" (generated if there is none)") || len(op.Calls) != 0 {
+	if code := h.runPlain("config", "validate", "--config", h.config); code != 0 || !strings.Contains(h.stdout.String(), itemName) || len(op.Calls) != 0 {
 		t.Errorf("exit %d, stdout %q", code, h.stdout.String())
 	}
 }
 
 // A stale item: it is there, and GitHub has a different key under the title.
 func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
-	for _, extra := range []string{"", `,"createItem":true`} {
-		h, g, op := itemHarness(t, extra)
+	for _, flags := range [][]string{nil, {"--auto-generate"}} {
+		h, g, op := itemHarness(t, "")
 		stale := testfake.NewSSHItem(itemName)
 		op.Add(stale)
 		g.AddKey("release")
@@ -89,7 +89,7 @@ func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
 		}
 
 		g.Fail = "POST /keys"
-		if code := h.itemKey("--replace"); code != 1 || !strings.Contains(h.stderr.String(), "not on GitHub") {
+		if code := h.itemKey(append([]string{"--replace"}, flags...)...); code != 1 || !strings.Contains(h.stderr.String(), "not on GitHub") {
 			t.Errorf("exit %d, stderr %q", code, h.stderr.String())
 		}
 		if g.Secrets["RELEASE_DEPLOY_KEY"] != "old" || len(g.Keys) != 1 {
@@ -97,7 +97,7 @@ func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
 		}
 
 		g.Fail = ""
-		if code := h.itemKey("--replace"); code != 0 || !strings.Contains(h.stdout.String(), "No new key was made") {
+		if code := h.itemKey(append([]string{"--replace"}, flags...)...); code != 0 || !strings.Contains(h.stdout.String(), "No new key was made") {
 			t.Fatalf("exit %d, stdout %q", code, h.stdout.String())
 		}
 		if len(op.Items) != 1 || len(g.Keys) != 1 || g.Keys[0].Key != stale.Public || publicOf(t, g.Secrets["RELEASE_DEPLOY_KEY"]) != stale.Public {
@@ -111,9 +111,9 @@ func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
 }
 
 func TestDeployKeyHasTheItemGeneratedBeforeGitHubIsWritten(t *testing.T) {
-	h, g, op := itemHarness(t, `,"createItem":true`)
+	h, g, op := itemHarness(t, "")
 	g.AddKey("release")
-	if code := h.itemKey("--replace"); code != 0 {
+	if code := h.itemKey("--replace", "--auto-generate"); code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, h.stderr.String())
 	}
 	if len(op.Items) != 1 || len(g.Keys) != 1 || g.Keys[0].Key != op.Items[0].Public {
@@ -128,14 +128,14 @@ func TestDeployKeyWritesNothingToGitHubWhenTheItemFails(t *testing.T) {
 	broken := testfake.NewSSHItem(itemName)
 	broken.Private = "not a key"
 	for name, c := range map[string]struct {
-		extra   string
+		flag    string
 		arrange func(*testfake.OnePassword)
 		want    string
 	}{
-		"no item":          {"", func(*testfake.OnePassword) {}, "createItem"},
-		"op cannot list":   {`,"createItem":true`, func(o *testfake.OnePassword) { o.Fail = "item list" }, "signed in"},
-		"it cannot create": {`,"createItem":true`, func(o *testfake.OnePassword) { o.Fail = "item create" }, "write access"},
-		"no read-back":     {`,"createItem":true`, func(o *testfake.OnePassword) { o.Fail = "item get" }, "could not read"},
+		"no item":          {"", func(*testfake.OnePassword) {}, "--auto-generate"},
+		"op cannot list":   {"--auto-generate", func(o *testfake.OnePassword) { o.Fail = "item list" }, "signed in"},
+		"it cannot create": {"--auto-generate", func(o *testfake.OnePassword) { o.Fail = "item create" }, "write access"},
+		"no read-back":     {"--auto-generate", func(o *testfake.OnePassword) { o.Fail = "item get" }, "could not read"},
 		"two items": {"", func(o *testfake.OnePassword) {
 			o.Add(testfake.NewSSHItem(itemName))
 			o.Add(testfake.NewSSHItem(itemName))
@@ -143,9 +143,13 @@ func TestDeployKeyWritesNothingToGitHubWhenTheItemFails(t *testing.T) {
 		"halves differ":     {"", func(o *testfake.OnePassword) { o.Add(mismatched) }, "do not match"},
 		"not a private key": {"", func(o *testfake.OnePassword) { o.Add(broken) }, "cannot be used"},
 	} {
-		h, g, op := itemHarness(t, c.extra)
+		h, g, op := itemHarness(t, "")
 		c.arrange(op)
-		if code := h.itemKey(); code != 1 || !strings.Contains(h.stderr.String(), c.want) {
+		flags := []string{}
+		if c.flag != "" {
+			flags = append(flags, c.flag)
+		}
+		if code := h.itemKey(flags...); code != 1 || !strings.Contains(h.stderr.String(), c.want) {
 			t.Errorf("%s: exit %d, stderr %q", name, code, h.stderr.String())
 		}
 		if len(g.Log) != 0 {
@@ -192,7 +196,7 @@ func TestDeployKeyCheckReadsOnlyThePublicKey(t *testing.T) {
 		"another title": {func(g *testfake.GitHub, k string) { g.AddPublicKey("by hand", k, true) }, 1, `"by hand"`},
 		"can push":      {func(g *testfake.GitHub, k string) { g.AddPublicKey("release", k, false) }, 1, "says read only"},
 	} {
-		h, g, op := itemHarness(t, `,"createItem":true`)
+		h, g, op := itemHarness(t, "")
 		item := testfake.NewSSHItem(itemName)
 		op.Add(item)
 		c.arrange(g, item.Public)
@@ -208,15 +212,58 @@ func TestDeployKeyCheckReadsOnlyThePublicKey(t *testing.T) {
 }
 
 func TestDeployKeyCheckNeedsAnItemThatExists(t *testing.T) {
-	h, _, op := itemHarness(t, `,"createItem":true`)
+	h, _, op := itemHarness(t, "")
 	if code := h.itemKey("--check"); code != 1 || len(op.Items) != 0 {
 		t.Errorf("exit %d, %d items", code, len(op.Items))
 	}
-	if code := h.itemKey("--check", "--replace"); code != 1 || !strings.Contains(h.stderr.String(), "not both") {
-		t.Errorf("exit %d, stderr %q", code, h.stderr.String())
+	for _, other := range []string{"--replace", "--auto-generate"} {
+		if code := h.itemKey("--check", other); code != 1 || !strings.Contains(h.stderr.String(), "changes nothing") {
+			t.Errorf("%s: exit %d, stderr %q", other, code, h.stderr.String())
+		}
 	}
+	// With no onePasswordItem, --check looks for the item at the default title.
 	plain, _ := keyHarness(t)
-	if code := plain.deployKey("--check"); code != 1 || !strings.Contains(plain.stderr.String(), "onePasswordItem") {
+	plain.env.OP = (&testfake.OnePassword{}).Run
+	if code := plain.deployKey("--check"); code != 1 || !strings.Contains(plain.stderr.String(), "'secretferry - acme/widgets/release'") {
 		t.Errorf("exit %d, stderr %q", code, plain.stderr.String())
+	}
+}
+
+// A deploy key with no onePasswordItem opts in as a secret does, and its title follows
+// onePassword.itemTitle.
+func TestDeployKeyOptsIntoOnePasswordAsASecretDoes(t *testing.T) {
+	const title = "secretferry - acme/widgets/release"
+	for name, c := range map[string]struct {
+		top   string
+		flags []string
+	}{
+		"the flags":   {"", []string{"--source", "1password", "--auto-generate"}},
+		"auto alone":  {"", []string{"--auto-generate"}},
+		"the default": {`"source":"1password",`, []string{"--auto-generate"}},
+	} {
+		h, g := keyHarness(t)
+		op := &testfake.OnePassword{}
+		h.env.OP = op.Run
+		h.config = filepath.Join(t.TempDir(), "secretferry.json")
+		config := `{` + c.top + `"onePassword":{"vault":"Acme"},"deployKeys":[{"name":"release","repository":"acme/widgets","environment":"release","secret":"RELEASE_DEPLOY_KEY"}]}`
+		if err := os.WriteFile(h.config, []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code := h.itemKey(c.flags...); code != 0 {
+			t.Fatalf("%s: exit %d, stderr %q", name, code, h.stderr.String())
+		}
+		if len(op.Items) != 1 || op.Items[0].Title != title || len(g.Keys) != 1 || g.Keys[0].Key != op.Items[0].Public {
+			t.Errorf("%s: items %d, keys %+v", name, len(op.Items), g.Keys)
+		}
+		if code := h.itemKey("--check"); code != 0 {
+			t.Errorf("%s, check: exit %d, stderr %q", name, code, h.stderr.String())
+		}
+		assertKeptFromView(t, h, g, op)
+	}
+	for _, source := range []string{"prompt", "stdin"} {
+		h, g, op := itemHarness(t, "")
+		if code := h.itemKey("--source", source); code != 1 || len(g.Log) != 0 || len(op.Calls) != 0 {
+			t.Errorf("--source %s: exit %d", source, code)
+		}
 	}
 }

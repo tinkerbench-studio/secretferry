@@ -123,9 +123,6 @@ func renderDeployKey(k DeployKey) string {
 	if k.OnePasswordItem != "" {
 		fields = append(fields, "      "+jstr("onePasswordItem")+": "+jstr(k.OnePasswordItem))
 	}
-	if k.CreateItem {
-		fields = append(fields, "      "+jstr("createItem")+": true")
-	}
 	return "    {\n" + strings.Join(fields, ",\n") + "\n    }"
 }
 

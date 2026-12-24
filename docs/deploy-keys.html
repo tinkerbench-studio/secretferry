@@ -49,41 +49,32 @@ or a deploy key has the title. If a run fails part-way, nothing the secret might
 run it again with <code>--replace</code>, which also removes the key the failed run left.</p>
 <div class="note warn">Every other deploy key with that title is deleted, so do not use a title that another machine's key has. A key you made by hand has its own title and is not deleted: remove it on GitHub, or set <code>title</code> to its title before replacing.</div>
 <h2 id="onepassword"><a href="#onepassword">Keep the key in 1Password</a></h2>
-<p>Opt in per deploy key: name an SSH Key item and set <code>onePassword.vault</code>.</p>
-<div class="code"><div class="cap">secretferry.json</div><pre><code>{
-  "onePassword": { "vault": "Acme" },
-  "deployKeys": [
-    {
-      "name": "release",
-      "repository": "acme/widgets",
-      "environment": "release",
-      "secret": "RELEASE_DEPLOY_KEY",
-      "onePasswordItem": "acme release deploy key",
-      "createItem": true
-    }
-  ]
-}</code></pre></div>
-<p><code>deploy-key</code> then uses that item's key, so the item is the copy. With no such item it stops,
-unless <code>createItem</code> is <code>true</code>: then <strong>1Password generates</strong> an ed25519 key as a
-new item (the <code>op</code> CLI does not document importing one made elsewhere), and it is read back before
-GitHub is written to.</p>
-<p><strong>An item that is already there is used as it is, never regenerated</strong>, even with
-<code>createItem</code> and <code>--replace</code>, and the output says so. So an item holding an old key puts that
-key back on GitHub. For a new key, set <code>onePasswordItem</code> to a title no item has, with
-<code>createItem: true</code> (or change the item's key in 1Password), and run with <code>--replace</code>, then
+<p>Opt in the same way as for a secret, with <code>onePassword.vault</code> set:</p>
+<div class="code"><pre><code>secretferry deploy-key --key release --source 1password                   # use the key in the item
+secretferry deploy-key --key release --source 1password --auto-generate   # generate the item if there is none</code></pre></div>
+<p>A configuration <code>"source": "1password"</code> does what <code>--source 1password</code> does.
+<code>--auto-generate</code> alone also uses the item. With none of these, a new key is made and no copy kept.</p>
+<p>The item is an <strong>SSH Key</strong> item titled by <code>onePassword.itemTitle</code>, with
+<code>owner/repository/name</code> for <code>{name}</code>: <code>secretferry - acme/widgets/release</code>. To use
+an item you already have, give its title as the key's <code>onePasswordItem</code>; a key that sets it always
+uses the item.</p>
+<p><code>--auto-generate</code> has <strong>1Password generate</strong> the key (the <code>op</code> CLI does not
+document importing one made elsewhere), and it is read back before GitHub is written to.</p>
+<p><strong>An item that is already there is used as it is, never regenerated</strong>, and the output says so.
+So an item holding an old key puts that key back on GitHub. For a new key, change the item's key in 1Password,
+or rename or archive the item and add <code>--auto-generate</code>, then run with <code>--replace</code> and then
 <code>--check</code>.</p>
-<p>If a run fails after the item was made, run it again with <code>--replace</code>, which uses the same item. If
-the item's key is already the deploy key with that title, <code>--replace</code> sets the secret again and keeps the
-deploy key. Nothing changes on GitHub if the item's key is there under another title or with other
-access.</p>
+<p>If a run fails after the item was made, run it again with <code>--replace</code>. If the item's key is already
+the deploy key with that title, <code>--replace</code> sets the secret again and keeps the deploy key. Nothing
+changes on GitHub if the item's key is there under another title or with other access.</p>
 <h2 id="check"><a href="#check">Check a key</a></h2>
 <div class="code"><pre><code>secretferry deploy-key --key release --check</code></pre></div>
 <p>It reads the item's public key only, writes nothing, and exits 1 unless the deploy key with that title is
 that key, with the configured access. It cannot check the Actions secret, which GitHub never shows. A key made
 without an item has no copy to check against.</p>
-<div class="note warn">SSH Key items are tested against a fake <code>op</code>, not a real one. <code>deployKeys[].onePasswordItem</code> needs a release later than v0.3.1.</div>
+<div class="note warn">SSH Key items are tested against a fake <code>op</code>, not a real one. Keeping a deploy key in 1Password needs a release later than v0.3.1.</div>
 <h2 id="fields"><a href="#fields">Fields</a></h2>
-<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>deployKeys[].name</code></td><td>The short name <code>--key</code> takes.</td></tr><tr><td><code>deployKeys[].repository</code></td><td><code>owner/name</code>: where the deploy key and the environment are.</td></tr><tr><td><code>deployKeys[].environment</code></td><td>The GitHub Actions environment that holds the secret.</td></tr><tr><td><code>deployKeys[].secret</code></td><td>The environment secret that gets the private key.</td></tr><tr><td><code>deployKeys[].title</code></td><td>The deploy key's title on GitHub. Default <code>secretferry: &lt;environment&gt;/&lt;secret&gt;</code>.</td></tr><tr><td><code>deployKeys[].write</code></td><td><code>true</code> lets the key push. Default <code>false</code>: read only.</td></tr><tr><td><code>deployKeys[].onePasswordItem</code></td><td>The title of an SSH Key item in <code>onePassword.vault</code> whose key is used. Default: none.</td></tr><tr><td><code>deployKeys[].createItem</code></td><td><code>true</code> has 1Password generate that item when there is none. Default <code>false</code>.</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>deployKeys[].name</code></td><td>The short name <code>--key</code> takes.</td></tr><tr><td><code>deployKeys[].repository</code></td><td><code>owner/name</code>: where the deploy key and the environment are.</td></tr><tr><td><code>deployKeys[].environment</code></td><td>The GitHub Actions environment that holds the secret.</td></tr><tr><td><code>deployKeys[].secret</code></td><td>The environment secret that gets the private key.</td></tr><tr><td><code>deployKeys[].title</code></td><td>The deploy key's title on GitHub. Default <code>secretferry: &lt;environment&gt;/&lt;secret&gt;</code>.</td></tr><tr><td><code>deployKeys[].write</code></td><td><code>true</code> lets the key push. Default <code>false</code>: read only.</td></tr><tr><td><code>deployKeys[].onePasswordItem</code></td><td>The title of the key's SSH Key item, if not the one <code>onePassword.itemTitle</code> gives. A key that sets it always uses the item.</td></tr></tbody></table></div>
 <footer>MIT licensed · <a href="https://github.com/tinkerbench-studio/secretferry">Source</a> · <a href="https://github.com/tinkerbench-studio/secretferry/issues">Report a problem</a></footer>
 </main>
 </div>

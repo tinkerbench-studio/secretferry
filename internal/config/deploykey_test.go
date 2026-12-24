@@ -70,16 +70,15 @@ func TestDeployKeyItemFieldsAreCheckedAndRendered(t *testing.T) {
 		keys []string
 		want string
 	}{
-		"create without item": {vault, []string{entry("a", `,"createItem":true`)}, "createItem needs"},
-		"item without vault":  {"", []string{entry("a", `,"onePasswordItem":"i"`)}, "onePassword.vault"},
-		"hyphen":              {vault, []string{entry("a", `,"onePasswordItem":"-i"`)}, "hyphen"},
-		"shared item":         {vault, []string{entry("a", `,"onePasswordItem":"i"`), entry("b", `,"onePasswordItem":"i"`)}, "give each its own"},
+		"item without vault": {"", []string{entry("a", `,"onePasswordItem":"i"`)}, "onePassword.vault"},
+		"hyphen":             {vault, []string{entry("a", `,"onePasswordItem":"-i"`)}, "hyphen"},
+		"shared item":        {vault, []string{entry("a", `,"onePasswordItem":"i"`), entry("b", `,"onePasswordItem":"i"`)}, "give each its own"},
 	} {
 		if _, err := parse(c.top, c.keys...); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: error = %v", name, err)
 		}
 	}
-	cfg, err := parse(vault, entry("a", `,"onePasswordItem":"i","createItem":true`))
+	cfg, err := parse(vault, entry("a", `,"onePasswordItem":"i"`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +86,7 @@ func TestDeployKeyItemFieldsAreCheckedAndRendered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k, _ := again.DeployKey("a"); k.OnePasswordItem != "i" || !k.CreateItem {
+	if k, _ := again.DeployKey("a"); k.OnePasswordItem != "i" {
 		t.Errorf("rendered key %+v", k)
 	}
 }
