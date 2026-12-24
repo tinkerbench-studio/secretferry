@@ -133,7 +133,7 @@ var commandDocs = []commandDoc{
 		},
 		notes: []string{
 			"It makes an ed25519 key pair in memory, adds the public half to the repository as a deploy key and sets the private half as a secret of a GitHub Actions environment, which must already exist. The private key is never an argument, a file or printed, and no other copy is made.",
-			"A deploy key with a onePasswordItem uses the key of that 1Password SSH Key item instead, which is then the copy; with createItem, 1Password generates the item first if there is none. --check needs an item, and cannot check the secret, which GitHub never shows.",
+			"A deploy key with a onePasswordItem uses the key of that 1Password SSH Key item instead, which is then the copy; with createItem, 1Password generates the item first if there is none. An item that is already there is used as it is, also with --replace: for a new key, name a new item. --check needs an item, and cannot check the secret, which GitHub never shows.",
 			"Without --replace it changes nothing if the secret is set or a deploy key has the title. After a failure, run it again with --replace.",
 			"Needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in, with admin access to the repository.",
 		},

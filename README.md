@@ -373,9 +373,19 @@ such item it stops, unless `createItem` is `true`: then **1Password generates** 
 new item (the `op` CLI does not document importing one made elsewhere), and it is read back before
 GitHub is written to. The private key is read from `op`'s output and goes only into the secret.
 
-If the item's key is already the deploy key with that title, `--replace` sets the secret again and
-keeps the deploy key. To change the key, change the item's key, or name a new item, and run with
-`--replace`. It changes nothing on GitHub if the item's key is there under another title or with
+**An item that is already there is used as it is, never regenerated**, even with `createItem` and
+`--replace`, and the output says so. So an item holding an old key puts that key back on GitHub. For
+a new key, set `onePasswordItem` to a title no item has, with `createItem: true` (or change the
+item's key in 1Password), and run:
+
+```sh
+secretferry deploy-key --key release --replace
+secretferry deploy-key --key release --check
+```
+
+If a run fails after the item was made, GitHub does not have the item's key yet, or the secret does
+not: run it again with `--replace`, which uses the same item. If the item's key is already the deploy
+key with that title, `--replace` sets the secret again and keeps the deploy key. It changes nothing on GitHub if the item's key is there under another title or with
 other access.
 
 To check that the repository's deploy key is still the one in the item:

@@ -219,8 +219,9 @@ file or printed, and no other copy is made.
 
 A deploy key with a onePasswordItem uses the key of that 1Password SSH Key
 item instead, which is then the copy; with createItem, 1Password generates the
-item first if there is none. --check needs an item, and cannot check the
-secret, which GitHub never shows.
+item first if there is none. An item that is already there is used as it is,
+also with --replace: for a new key, name a new item. --check needs an item,
+and cannot check the secret, which GitHub never shows.
 
 Without --replace it changes nothing if the secret is set or a deploy key has
 the title. After a failure, run it again with --replace.

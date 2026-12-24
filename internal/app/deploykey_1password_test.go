@@ -76,6 +76,40 @@ func TestValidateShowsTheItem(t *testing.T) {
 	}
 }
 
+// A stale item: it is there, and GitHub has a different key under the title.
+func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
+	for _, extra := range []string{"", `,"createItem":true`} {
+		h, g, op := itemHarness(t, extra)
+		stale := testfake.NewSSHItem(itemName)
+		op.Add(stale)
+		g.AddKey("release")
+		g.Secrets["RELEASE_DEPLOY_KEY"] = "old"
+		if code := h.itemKey(); code != 1 || len(g.Log) != 0 {
+			t.Fatalf("without --replace: exit %d, requests %v", code, g.Log)
+		}
+
+		g.Fail = "POST /keys"
+		if code := h.itemKey("--replace"); code != 1 || !strings.Contains(h.stderr.String(), "not on GitHub") {
+			t.Errorf("exit %d, stderr %q", code, h.stderr.String())
+		}
+		if g.Secrets["RELEASE_DEPLOY_KEY"] != "old" || len(g.Keys) != 1 {
+			t.Errorf("changed: keys %+v", g.Keys)
+		}
+
+		g.Fail = ""
+		if code := h.itemKey("--replace"); code != 0 || !strings.Contains(h.stdout.String(), "No new key was made") {
+			t.Fatalf("exit %d, stdout %q", code, h.stdout.String())
+		}
+		if len(op.Items) != 1 || len(g.Keys) != 1 || g.Keys[0].Key != stale.Public || publicOf(t, g.Secrets["RELEASE_DEPLOY_KEY"]) != stale.Public {
+			t.Errorf("%d items, keys %+v", len(op.Items), g.Keys)
+		}
+		if code := h.itemKey("--check"); code != 0 {
+			t.Errorf("check: exit %d, stderr %q", code, h.stderr.String())
+		}
+		assertKeptFromView(t, h, g, op)
+	}
+}
+
 func TestDeployKeyHasTheItemGeneratedBeforeGitHubIsWritten(t *testing.T) {
 	h, g, op := itemHarness(t, `,"createItem":true`)
 	g.AddKey("release")

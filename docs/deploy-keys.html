@@ -67,9 +67,14 @@ run it again with <code>--replace</code>, which also removes the key the failed 
 unless <code>createItem</code> is <code>true</code>: then <strong>1Password generates</strong> an ed25519 key as a
 new item (the <code>op</code> CLI does not document importing one made elsewhere), and it is read back before
 GitHub is written to.</p>
-<p>If the item's key is already the deploy key with that title, <code>--replace</code> sets the secret again and
-keeps the deploy key. To change the key, change the item's key, or name a new item, and run with
-<code>--replace</code>. Nothing changes on GitHub if the item's key is there under another title or with other
+<p><strong>An item that is already there is used as it is, never regenerated</strong>, even with
+<code>createItem</code> and <code>--replace</code>, and the output says so. So an item holding an old key puts that
+key back on GitHub. For a new key, set <code>onePasswordItem</code> to a title no item has, with
+<code>createItem: true</code> (or change the item's key in 1Password), and run with <code>--replace</code>, then
+<code>--check</code>.</p>
+<p>If a run fails after the item was made, run it again with <code>--replace</code>, which uses the same item. If
+the item's key is already the deploy key with that title, <code>--replace</code> sets the secret again and keeps the
+deploy key. Nothing changes on GitHub if the item's key is there under another title or with other
 access.</p>
 <h2 id="check"><a href="#check">Check a key</a></h2>
 <div class="code"><pre><code>secretferry deploy-key --key release --check</code></pre></div>

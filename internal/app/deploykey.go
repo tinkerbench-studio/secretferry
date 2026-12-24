@@ -230,6 +230,10 @@ func runDeployKey(ctx context.Context, env Env, cfg *config.Config, opts *option
 		if err != nil {
 			return lines, err
 		}
+		// Said outright, because --replace otherwise reads as making a new key.
+		if !made {
+			lines = append(lines, fmt.Sprintf("No new key was made: using the one already in the 1Password item '%s' in the %s vault. For a new key, set \"onePasswordItem\" to a title no item has, with \"createItem\": true.", key.OnePasswordItem, vault.Vault))
+		}
 	}
 
 	// An item's key may be on the repository already, which GitHub would refuse to add again.
@@ -251,6 +255,9 @@ func runDeployKey(ctx context.Context, env Env, cfg *config.Config, opts *option
 		lines = append(lines, fmt.Sprintf("The key in '%s' is already the deploy key %q on %s (%s).", key.OnePasswordItem, key.Title, key.Repository, accessName(key.Write)))
 	} else {
 		if err := repo.AddDeployKey(ctx, key.Title, pair.Public, !key.Write); err != nil {
+			if vault != nil {
+				return lines, ferry.Errorf("%v The 1Password item '%s' now holds a key that is not on GitHub: the secret and the older deploy keys are as they were. Run this again with --replace.", err, key.OnePasswordItem)
+			}
 			return lines, err
 		}
 		lines = append(lines, fmt.Sprintf("Added the deploy key %q to %s (%s).", key.Title, key.Repository, accessName(key.Write)))
