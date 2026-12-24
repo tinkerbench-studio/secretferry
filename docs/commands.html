@@ -291,7 +291,7 @@ Without --replace it changes nothing if the secret is set or a deploy key has
 the title. After a failure, run it again with --replace and the same flags,
 unless the message says otherwise. A --replace that would make a key in memory
 changes nothing if the onePassword.vault has an SSH Key item for this deploy
-key.
+key; a vault that cannot be read does not stop it, and the output says so.
 
 Needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in, with admin access
 to the repository.

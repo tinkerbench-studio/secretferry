@@ -92,6 +92,9 @@ func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
 		if code := h.itemKey(); code != 1 || len(g.Log) != 0 {
 			t.Fatalf("without --replace: exit %d, requests %v", code, g.Log)
 		}
+		if shown := h.stderr.String(); !strings.Contains(shown, "the key in the 1Password item") || !strings.Contains(shown, "--replace and the same flags") || strings.Contains(shown, "new key") {
+			t.Errorf("without --replace: stderr %q", shown)
+		}
 
 		g.Fail = "POST /keys"
 		if code := h.itemKey(append([]string{"--replace"}, flags...)...); code != 1 || !strings.Contains(h.stderr.String(), "was not added to acme/widgets") {
@@ -159,6 +162,9 @@ func TestDeployKeyWritesNothingToGitHubWhenTheItemFails(t *testing.T) {
 		}
 		if len(g.Log) != 0 {
 			t.Errorf("%s: changed %v", name, g.Log)
+		}
+		if name == "no read-back" && !strings.Contains(h.stdout.String(), "1Password generated a key") {
+			t.Errorf("%s: stdout %q", name, h.stdout.String())
 		}
 		if name == "op cannot list" && len(op.Items) != 0 {
 			t.Errorf("%s: made an item", name)
@@ -424,5 +430,28 @@ func TestPlainReplaceGoesAheadWithoutAnItem(t *testing.T) {
 			t.Errorf("%s: calls %v", name, op.Calls)
 		}
 		assertKeptFromView(t, h, g, op)
+	}
+}
+
+// Two items of the title are items all the same: the vault was read, so the run stops.
+func TestPlainReplaceStopsAtTwoItemsOfTheTitle(t *testing.T) {
+	h, g, op := plainHarness(t, `"onePassword":{"vault":"Acme"}`)
+	for range 2 {
+		op.Add(testfake.NewSSHItem("secretferry - acme/widgets/release"))
+	}
+	if code := h.itemKey("--replace"); code != 1 || !strings.Contains(h.stderr.String(), "more than one") {
+		t.Errorf("exit %d, stderr %q", code, h.stderr.String())
+	}
+	if len(g.Log) != 0 || len(g.Keys) != 0 || len(g.Secrets) != 0 {
+		t.Errorf("changed %v", g.Log)
+	}
+	assertKeptFromView(t, h, g, op)
+}
+
+func TestPlainReplaceEscapesTheTitleItPrints(t *testing.T) {
+	h, _, op := plainHarness(t, `"onePassword":{"vault":"Acme","itemTitle":"\u001b {name}"}`)
+	op.Fail = "item list"
+	if code := h.itemKey("--replace"); code != 0 || strings.Contains(h.stdout.String(), "\x1b") {
+		t.Errorf("exit %d, stdout %q", code, h.stdout.String())
 	}
 }

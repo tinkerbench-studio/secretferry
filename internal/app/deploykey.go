@@ -191,8 +191,12 @@ func unusedItem(env Env, cfg *config.Config, title string) (string, error) {
 		return "", err
 	}
 	_, found, err := vault.FindSSHKey(title)
+	// The errors name the vault and the title, which come from the configuration.
+	if err != nil && found {
+		return "", ferry.Errorf("Nothing was changed. %s", printable(err.Error()))
+	}
 	if err != nil {
-		return fmt.Sprintf("1Password was not checked for an item of this key: %v If '%s' is one, it does not hold the new key.", err, printable(title)), nil
+		return fmt.Sprintf("1Password was not checked for an item of this key: %s If '%s' is one, it does not hold the new key.", printable(err.Error()), printable(title)), nil
 	}
 	if found {
 		return "", ferry.Errorf("Nothing was changed: the %s vault has an SSH Key item titled '%s', and a new key would leave it holding the old one. Add --source 1password to use the key in the item, or rename or archive the item to make a key that is not kept in 1Password.", printable(vault.Vault), printable(title))

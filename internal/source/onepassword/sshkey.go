@@ -10,7 +10,8 @@ import (
 
 // FindSSHKey returns the id of the SSH Key item with exactly this title. found is false only
 // when the vault was listed and has none, so that a failure to look is never taken for an
-// absent item, which would have a second one made.
+// absent item, which would have a second one made. With more than one of the title, found is
+// true and err says so.
 func (c *Client) FindSSHKey(title string) (id string, found bool, err error) {
 	out, runErr := c.Run([]string{"item", "list", "--vault", c.Vault, "--categories", "SSH Key", "--format", "json"}, "")
 	if runErr != nil {
@@ -34,7 +35,7 @@ func (c *Client) FindSSHKey(title string) (id string, found bool, err error) {
 			continue
 		}
 		if found {
-			return "", false, ferry.Errorf("The %s vault has more than one SSH Key item titled '%s'; leave one.", c.Vault, title)
+			return "", true, ferry.Errorf("The %s vault has more than one SSH Key item titled '%s'; leave one.", c.Vault, title)
 		}
 		id, found = item.ID, true
 	}
