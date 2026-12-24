@@ -30,14 +30,14 @@ func Open(address string) error {
 	return nil
 }
 
-// withoutCredentials is environ less the Cloudflare and GitHub tokens and the variables that sign
-// op in. A browser started here may keep running long after the run, and needs none of them.
+// withoutCredentials is environ less the Cloudflare and GitHub credentials and the variables that
+// sign op in. A browser started here may keep running long after the run, and needs none of them.
 func withoutCredentials(environ []string) []string {
 	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
 		name = strings.ToUpper(name) // Windows takes a name in any case
 		switch name {
-		case "CLOUDFLARE_API_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "OP_SERVICE_ACCOUNT_TOKEN", "OP_CONNECT_TOKEN":
+		case "CLOUDFLARE_API_TOKEN", "CF_API_TOKEN", "CF_API_KEY", "CLOUDFLARE_API_KEY", "GH_TOKEN", "GITHUB_TOKEN", "OP_SERVICE_ACCOUNT_TOKEN", "OP_CONNECT_TOKEN":
 			return true
 		}
 		return strings.HasPrefix(name, "OP_SESSION")
