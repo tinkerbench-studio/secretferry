@@ -38,6 +38,15 @@ configuration.</li>
 <li>An error from the Cloudflare API is shown with the value replaced by <code>[redacted]</code>, whether the
 API echoes it as typed or JSON-escaped.</li>
 </ul>
+<h2 id="upgrades"><a href="#upgrades">Upgrades</a></h2>
+<ul>
+<li>The check for a newer release asks GitHub where this project's latest release is. It sends no token and nothing
+about your configuration.</li>
+<li>Nothing is installed without a <code>y</code> at a terminal.</li>
+<li>The download is checked against the release's <code>checksums.txt</code>. Like the install scripts, that catches a
+damaged or incomplete download; it does not protect against a release that was itself tampered with, since both
+files come from it.</li>
+</ul>
 <h2 id="guard"><a href="#guard">Guards against mistakes</a></h2>
 <ul>
 <li><code>set</code> refuses a secret that is already set.</li>
