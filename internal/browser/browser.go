@@ -6,23 +6,42 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
+	"strings"
 )
 
 var errNoDesktop = errors.New("there is no desktop to open a browser on")
 
 // Open starts the system's handler for address and does not wait for it: some handlers stay
-// running for as long as the browser does.
+// running for as long as the browser does. The handler is not given the run's credentials, and on
+// Unix it has a process group of its own, so Ctrl-C at the terminal does not reach it.
 func Open(address string) error {
 	name, args, err := command(runtime.GOOS, os.Getenv, address)
 	if err != nil {
 		return err
 	}
 	cmd := exec.Command(name, args...) //nolint:gosec // a fixed program per system, the address one argument of it and no shell
+	cmd.Env = withoutCredentials(os.Environ())
+	ownProcessGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	go func() { _ = cmd.Wait() }()
 	return nil
+}
+
+// withoutCredentials is environ less the Cloudflare and GitHub tokens and the variables that sign
+// op in. A browser started here may keep running long after the run, and needs none of them.
+func withoutCredentials(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		name = strings.ToUpper(name) // Windows takes a name in any case
+		switch name {
+		case "CLOUDFLARE_API_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "OP_SERVICE_ACCOUNT_TOKEN", "OP_CONNECT_TOKEN":
+			return true
+		}
+		return strings.HasPrefix(name, "OP_SESSION")
+	})
 }
 
 // command is what opens address on the system goos. On systems other than macOS and Windows a

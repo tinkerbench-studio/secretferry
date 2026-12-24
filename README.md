@@ -560,7 +560,10 @@ Value for acme-packages-token (typed characters are not shown):
 ```
 
 No browser is opened when the value comes from standard input or 1Password, when `provision` makes
-or reuses it, or when the entry has no `createUrl`. If no browser opens (on Linux and other Unix
+or reuses it, or when the entry has no `createUrl`. The browser is started without
+`CLOUDFLARE_API_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN`, `OP_CONNECT_TOKEN`
+and `OP_SESSION…` in its environment, and on Unix in its own process group, so Ctrl-C at the prompt
+does not reach it. If no browser opens (on Linux and other Unix
 systems that needs `DISPLAY` or `WAYLAND_DISPLAY`), open the printed address yourself; the run goes
 on. The address must be `https` with a host, no user name or password, and no spaces. The host must
 be ASCII, so that a look-alike letter cannot pass for another site: write an internationalised name
