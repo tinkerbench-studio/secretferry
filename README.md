@@ -64,13 +64,15 @@ secretferry upgrade
 
 If there is a newer full release, it asks `[y/N]`, downloads the archive for your platform, checks
 it against the release's `checksums.txt` and replaces the running program; if anything fails, the
-program is left as it was. It needs a terminal to ask in, and a release build: a `go install` or
+program is left as it was. On Windows the old program may be left beside the new one as
+`secretferry.exe.old`, which you can delete and the next upgrade removes. It needs a terminal to ask in, and a release build: a `go install` or
 local build says `dev` and is not upgraded.
 
 `set`, `rotate`, `list`, `check`, `provision`, `deploy-key` and `version` make the same check by
 themselves after they succeed, at most once a day, and ask the same question. They do so only when
 standard input, output and error are all a terminal, so scripts and CI are not affected, and say
-nothing if the latest release cannot be found out. Set `SECRETFERRY_NO_UPDATE_CHECK=1` to turn it
+nothing if the latest release cannot be found out. They make no check either when the time of the
+last one cannot be kept in your user cache directory. Set `SECRETFERRY_NO_UPDATE_CHECK=1` to turn it
 off. The check asks GitHub where the latest release is, with no token and nothing from your
 configuration. The checksum catches a damaged download, not a release that was itself tampered
 with, since both files come from it (the install scripts have the same limit).

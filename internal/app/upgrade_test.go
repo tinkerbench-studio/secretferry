@@ -217,3 +217,35 @@ func TestUpgradeCommandSaysWhyItDidNot(t *testing.T) {
 		}
 	}
 }
+
+// interruptAt is a stderr that interrupts the process once it has been asked the
+// question, and an input that is never answered.
+type interruptAt struct {
+	io.Writer
+	t *testing.T
+}
+
+func (w interruptAt) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), "[y/N]") {
+		self, err := os.FindProcess(os.Getpid())
+		if err == nil {
+			err = self.Signal(os.Interrupt)
+		}
+		if err != nil {
+			w.t.Skip("cannot interrupt here")
+		}
+	}
+	return w.Writer.Write(p)
+}
+
+func TestCtrlCAtTheQuestionLeavesTheCommandSucceeded(t *testing.T) {
+	h := newUpgradeHarness(t, "")
+	in, typing := io.Pipe()
+	defer func() { _ = typing.Close() }()
+	h.env.Stdin = in
+	h.env.Stderr = interruptAt{&h.stderr, t}
+	_, stderr, code := h.list()
+	if code != 0 || !strings.Contains(stderr, "Not upgraded") || h.program() != "old program" {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}

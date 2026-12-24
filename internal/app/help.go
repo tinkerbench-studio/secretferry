@@ -203,7 +203,7 @@ var commandDocs = []commandDoc{
 		usage:   []string{"secretferry upgrade"},
 		notes: []string{
 			"Looks up the latest release and, if it is newer, asks before doing anything. It downloads the archive for this platform, checks it against the release's checksums.txt and replaces the running program; if anything fails, the program is left as it was. It needs a terminal to ask in, and a release build.",
-			"The other commands that reach the network, and version, make the same check by themselves: after they succeed, at a terminal, at most once a day, and silently if it fails. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.",
+			"The other commands that reach the network, and version, make the same check by themselves: after they succeed, at a terminal, at most once a day, and silently if it fails. There is no check when the time of the last one cannot be kept in your user cache directory. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.",
 		},
 		examples: []string{"secretferry upgrade"},
 	},

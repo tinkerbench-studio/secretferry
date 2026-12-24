@@ -145,12 +145,12 @@ func (c *Client) stamp() (string, error) {
 }
 
 // Due says whether an automatic check may be made now, and if so records that
-// one was, so that a machine with no network waits for it once a day at most. A
-// time that cannot be read or written never stops a check.
+// one was, so that a machine with no network waits for it once a day at most.
+// When that cannot be recorded it says no, or every run would check and ask.
 func (c *Client) Due() bool {
 	file, err := c.stamp()
 	if err != nil {
-		return true
+		return false
 	}
 	now := c.Now()
 	if raw, err := os.ReadFile(file); err == nil { //nolint:gosec // a file of our own in the user's cache directory
@@ -160,10 +160,8 @@ func (c *Client) Due() bool {
 			return false
 		}
 	}
-	if os.MkdirAll(filepath.Dir(file), 0o700) == nil {
-		_ = os.WriteFile(file, []byte(now.UTC().Format(time.RFC3339)+"\n"), 0o600)
-	}
-	return true
+	return os.MkdirAll(filepath.Dir(file), 0o700) == nil &&
+		os.WriteFile(file, []byte(now.UTC().Format(time.RFC3339)+"\n"), 0o600) == nil
 }
 
 // ---- the upgrade ----
@@ -323,6 +321,9 @@ func (c *Client) replace(exe []byte) (string, error) {
 	old := target + ".old"
 	_ = os.Remove(old) // left by the last upgrade, which could not delete itself
 	if err := os.Rename(target, old); err != nil {
+		if _, serr := os.Stat(old); serr == nil {
+			return "", ferry.Errorf("Could not replace %s; nothing was changed. %s is still in use: close any other secretferry that is running and try again.", target, old)
+		}
 		return "", refused
 	}
 	if err := os.Rename(tmp.Name(), target); err != nil {

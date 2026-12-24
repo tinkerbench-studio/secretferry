@@ -174,11 +174,45 @@ func TestDueOnceADay(t *testing.T) {
 	}
 }
 
-func TestDueWhenTheTimeCannotBeKept(t *testing.T) {
-	c := &update.Client{CacheDir: func() (string, error) { return "", os.ErrNotExist }, Now: time.Now}
-	first, second := c.Due(), c.Due()
-	if !first || !second {
-		t.Error("a missing cache directory stopped the check")
+func TestNotDueWhenTheTimeCannotBeKept(t *testing.T) {
+	// A file where the cache directory should be: nothing can be written under it.
+	blocked := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocked, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, dir := range map[string]func() (string, error){
+		"no cache directory":   func() (string, error) { return "", os.ErrNotExist },
+		"a cache it can't use": func() (string, error) { return blocked, nil },
+	} {
+		c := &update.Client{CacheDir: dir, Now: time.Now}
+		if c.Due() {
+			t.Errorf("%s: Due", name)
+		}
+	}
+	// The directory is fine and the time itself cannot be written.
+	cache := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cache, "secretferry", "update-check"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c := &update.Client{CacheDir: func() (string, error) { return cache, nil }, Now: time.Now}
+	if c.Due() {
+		t.Error("an unwritable time: Due")
+	}
+}
+
+func TestUpgradeSaysWhenTheOldProgramIsStillInUse(t *testing.T) {
+	r := releases(t, "v1.2.3", "windows")
+	c, exe := client(t, "windows", r)
+	// Stands for a running program, which cannot be removed or renamed over.
+	if err := os.MkdirAll(filepath.Join(exe+".old", "held"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := c.Upgrade(context.Background(), "v1.2.3")
+	if err == nil || !strings.Contains(err.Error(), "still in use") {
+		t.Errorf("%v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != oldBinary {
+		t.Errorf("the program became %q", got)
 	}
 }
 

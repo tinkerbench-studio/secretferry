@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/signal"
 	"strings"
 
 	"github.com/tinkerbench-studio/secretferry/internal/ferry"
@@ -20,19 +22,22 @@ func atTerminal(env Env) bool {
 }
 
 // offerUpgrade runs after a command has succeeded. It is silent unless there is
-// a newer release, and nothing that goes wrong in it changes the command's
-// result.
+// a newer release, and nothing that goes wrong in it, Ctrl-C included, changes
+// the command's result.
 func offerUpgrade(ctx context.Context, env Env) {
 	u := env.Update
 	if u == nil || !update.Released(env.Version) || env.Getenv(noUpdateCheck) != "" || !atTerminal(env) || !u.Due() {
 		return
 	}
+	// The command has already succeeded: an interrupt from here on means no upgrade.
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
 	latest, err := u.Latest(ctx)
 	if err != nil || !update.Newer(latest, env.Version) {
 		return
 	}
 	_, _ = fmt.Fprintln(env.Stderr)
-	if !confirmUpgrade(env, latest) {
+	if !confirmUpgrade(ctx, env, latest) {
 		_, _ = fmt.Fprintln(env.Stderr, "Not upgraded. Run `secretferry upgrade` when you want to.")
 		return
 	}
@@ -58,34 +63,46 @@ func runUpgrade(ctx context.Context, env Env) error {
 	if !atTerminal(env) {
 		return ferry.Errorf("secretferry %s is available (you have %s). Upgrading asks you to confirm, so run `secretferry upgrade` in a terminal, or run the install script.", latest, env.Version)
 	}
-	if !confirmUpgrade(env, latest) {
+	if !confirmUpgrade(ctx, env, latest) {
 		_, _ = fmt.Fprintln(env.Stderr, "Not upgraded.")
 		return nil
 	}
 	return upgradeTo(ctx, env, latest)
 }
 
-// confirmUpgrade asks, and takes only a yes for a yes.
-func confirmUpgrade(env Env, latest string) bool {
+// confirmUpgrade asks, and takes only a yes for a yes. A cancelled ctx is a no.
+func confirmUpgrade(ctx context.Context, env Env, latest string) bool {
 	_, _ = fmt.Fprintf(env.Stderr, "secretferry %s is available (you have %s). Upgrade now? [y/N] ", latest, env.Version)
-	// One byte at a time: nothing past this line is taken from the terminal.
+	answered := make(chan string, 1)
+	go func() { answered <- readLine(env) }()
+	select {
+	case <-ctx.Done():
+		_, _ = fmt.Fprintln(env.Stderr)
+		return false
+	case line := <-answered:
+		answer := strings.ToLower(strings.TrimSpace(line))
+		return answer == "y" || answer == "yes"
+	}
+}
+
+// readLine reads one byte at a time: nothing past the line is taken from the
+// terminal.
+func readLine(env Env) string {
 	var line []byte
 	b := make([]byte, 1)
 	for {
 		n, err := env.Stdin.Read(b)
 		if n > 0 {
 			if b[0] == '\n' {
-				break
+				return string(line)
 			}
 			line = append(line, b[0])
 		}
 		if err != nil {
 			_, _ = fmt.Fprintln(env.Stderr)
-			break
+			return string(line)
 		}
 	}
-	answer := strings.ToLower(strings.TrimSpace(string(line)))
-	return answer == "y" || answer == "yes"
 }
 
 func upgradeTo(ctx context.Context, env Env, latest string) error {
