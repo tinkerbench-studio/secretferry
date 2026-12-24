@@ -241,7 +241,7 @@ func (c *Config) validate() error {
 		}
 		if s.CreateURL != "" && !validCreateURL(s.CreateURL) {
 			// Not quoted: an address with user info may hold a password.
-			return ferry.Errorf("secret %q: createUrl must be an https address with a host, no user info and no spaces", s.Kind)
+			return ferry.Errorf("secret %q: createUrl must be an https address with an ASCII host (punycode is allowed), no user info and no spaces", s.Kind)
 		}
 		if s.Target != nil {
 			if err := s.Target.validate(); err != nil {
@@ -264,13 +264,16 @@ func (c *Config) validate() error {
 }
 
 // validCreateURL reports whether s is safe to print and to hand to a browser: an https address
-// with a host, no user info, and nothing a terminal would not show as itself.
+// with an ASCII host, no user info, and nothing a terminal would not show as itself. A non-ASCII
+// host can read as another one (a Cyrillic letter in "github.com"), and a token is typed there.
 func validCreateURL(s string) bool {
 	if strings.IndexFunc(s, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsGraphic(r) }) >= 0 {
 		return false
 	}
 	u, err := url.Parse(s)
-	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil
+	// Hostname is percent-decoded, so an encoded letter is seen too.
+	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil &&
+		strings.IndexFunc(u.Hostname(), func(r rune) bool { return r > unicode.MaxASCII }) < 0
 }
 
 // checkDistinct refuses two kinds that produce the same name: Match takes the

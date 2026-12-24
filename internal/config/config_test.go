@@ -334,6 +334,8 @@ func TestCreateURL(t *testing.T) {
 		"https://example.com",
 		"https://example.com:8443/new#form",
 		"HTTPS://example.com/",
+		"https://xn--gthub-n4a.com/new", // punycode
+		"https://example.com/caf\u00e9", // only the host must be ASCII
 	} {
 		cfg, err := load(address)
 		if err != nil {
@@ -367,6 +369,9 @@ func TestCreateURL(t *testing.T) {
 		"a C1 control":      "https://example.com/\u009b2J",
 		"a direction mark":  "https://example.com/\u202egnp",
 		"not an address":    "https://exa%zzmple.com/",
+		"a Cyrillic letter": "https://g\u0456thub.com/",
+		"an encoded letter": "https://g%D1%96thub.com/",
+		"a full-width dot":  "https://github\uff0ecom/",
 		"only the protocol": "https://",
 	} {
 		t.Run(name, func(t *testing.T) {
