@@ -62,6 +62,21 @@ func TestAPromptOnATerminalPrintsAndOpensTheCreateURL(t *testing.T) {
 	}
 }
 
+// The docs say so: the page opens before the person can answer, so also for a value then made.
+func TestAutoGenerateOpensTheCreateURLBeforeABlankAnswerMakesTheValue(t *testing.T) {
+	h, g := targetHarness(t, strings.Replace(pageConfiguration, `"createUrl"`, `"generate": "base64-32", "createUrl"`, 1))
+	h.answer = ""
+	events := atATerminal(h, nil)
+	h.ok("set", "--name", depName, "--auto-generate")
+	if got, want := strings.Join(*events, "|"), "open "+makePage+"|ask"; got != want {
+		t.Errorf("events = %q, want %q", got, want)
+	}
+	made := h.items["secretferry - "+depName]
+	if made == "" || g.Dependabot[depSecret] != made {
+		t.Errorf("made a value %t, wrote the same one %t", made != "", g.Dependabot[depSecret] == made)
+	}
+}
+
 func TestABrowserThatDoesNotOpenDoesNotStopTheRun(t *testing.T) {
 	h, g := targetHarness(t, pageConfiguration)
 	h.answer = ghValue
