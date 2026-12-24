@@ -75,3 +75,14 @@ func TestOpenRunsTheSystemsHandler(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutCredentialsDropsOnlyTheCredentials(t *testing.T) {
+	kept := []string{"PATH=/bin", "DISPLAY=:0", "GH_TOKEN_FILE=x", "OP_CONNECT_HOST=h", "NOTE=GH_TOKEN=x", "=C:=C:\\"}
+	dropped := []string{
+		"CLOUDFLARE_API_TOKEN=x", "GH_TOKEN=x", "GITHUB_TOKEN=x", "Github_Token=x",
+		"OP_SERVICE_ACCOUNT_TOKEN=x", "OP_CONNECT_TOKEN=x", "OP_SESSION=x", "OP_SESSION_my=x",
+	}
+	if got := withoutCredentials(append(slices.Clone(dropped), kept...)); !slices.Equal(got, kept) {
+		t.Errorf("withoutCredentials = %q; want %q", got, kept)
+	}
+}
