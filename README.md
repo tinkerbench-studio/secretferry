@@ -3,11 +3,13 @@
 Moves a secret from where it is kept to where it is used, without the value ever being an
 argument, a log line or an error message.
 
-Today that means **1Password → Cloudflare Secrets Store**. The tool is built around two plain
+Today that means **1Password → Cloudflare Secrets Store**, and new SSH deploy keys into
+**GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)). The tool is built around two plain
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
 
 - a **source** is where a value is read from or backed up to (1Password, standard input, a prompt);
-- a **target** is where a value is written (Cloudflare Secrets Store).
+- a **target** is where a value is written (Cloudflare Secrets Store, or for a deploy key a GitHub
+  Actions environment secret).
 
 It is one static binary with no runtime. Each project describes its own account, vault and
 naming convention in a `secretferry.json`; nothing project-specific is in the tool.
@@ -293,6 +295,68 @@ value as it was. That unwrapping is tested against a fake that quotes like that,
 real `op`**: if a key does not read back, the run stops before Cloudflare is written to and says
 so.
 
+## GitHub deploy keys
+
+A workflow that pushes to its own repository can do it with a deploy key held in an environment
+secret. One command makes it:
+
+```sh
+secretferry deploy-key --key release
+```
+
+with this in `secretferry.json` (no Cloudflare or 1Password settings are needed for it):
+
+```json
+{
+  "deployKeys": [
+    {
+      "name": "release",
+      "repository": "acme/widgets",
+      "environment": "release",
+      "secret": "RELEASE_DEPLOY_KEY",
+      "write": true
+    }
+  ]
+}
+```
+
+It makes an ed25519 key pair in memory, adds the public half to the repository as a deploy key and
+sets the private half as the environment secret, encrypted to the environment's key before it is
+sent. The private key is never an argument, a file or printed, and it has Unix line endings and the
+final newline OpenSSH needs, whatever system made it. No copy is kept: a deploy key that is lost is
+replaced, not recovered. The environment must already exist (Settings, Environments).
+
+It needs a token with admin access to the repository, from `GH_TOKEN`, `GITHUB_TOKEN` or the
+[`gh` CLI](https://cli.github.com)'s login: the `repo` scope, or for a fine-grained token the
+repository permissions *Administration* and *Environments*, both read and write.
+
+### Replacing a key
+
+```sh
+secretferry deploy-key --key release --replace
+```
+
+adds a new deploy key, sets the secret to it, and only then deletes the older deploy keys **with the
+same title**. Without `--replace` the command changes nothing if the secret is set or a deploy key
+has the title. If a run fails part-way, nothing the secret might hold has been deleted; run it again
+with `--replace`, which also removes the key the failed run left.
+
+A key you made by hand has its own title, so it is not deleted: remove it on GitHub, or set `title`
+to its title before replacing. Every other deploy key with that title is then deleted, so do not use
+a title that another machine's key has.
+
+| Field | Meaning |
+| --- | --- |
+| `deployKeys[].name` | The short name `--key` takes. |
+| `deployKeys[].repository` | `owner/name`: where the deploy key and the environment are. |
+| `deployKeys[].environment` | The GitHub Actions environment that holds the secret. |
+| `deployKeys[].secret` | The environment secret that gets the private key, such as `RELEASE_DEPLOY_KEY`. |
+| `deployKeys[].title` | The deploy key's title on GitHub. Default `secretferry: <environment>/<secret>`. |
+| `deployKeys[].write` | `true` lets the key push. Default `false`: read only. |
+
+There is no `config` command for these: edit the JSON and run `secretferry config validate`.
+`set`, `rotate` and `provision` write to Cloudflare only.
+
 ## Why the value is never an argument
 
 Cloudflare never returns a stored value, to anyone, so **the only copy of a key is the one made
@@ -317,7 +381,8 @@ that kind of secret loses.
 secretferry looks for `secretferry.json` in the working directory and then each parent, or you pass
 `--config <file>` to any command. Unknown fields are an error. The last column shows the
 `config add-secret` flag that sets a field; `config init` sets `--account` and `--vault`. An empty
-`secrets` list is valid, but every command except `list` needs at least one secret to act on.
+`secrets` list is valid, but every command except `list` and `deploy-key` needs at least one
+secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github-deploy-keys).
 
 | Field | Meaning |
 | --- | --- |

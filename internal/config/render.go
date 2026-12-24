@@ -97,7 +97,30 @@ func Render(f File) string {
 		}
 		sections = append(sections, "  "+jstr("secrets")+": [\n"+strings.Join(blocks, ",\n")+"\n  ]")
 	}
+	if len(f.DeployKeys) > 0 {
+		blocks := make([]string, 0, len(f.DeployKeys))
+		for _, k := range f.DeployKeys {
+			blocks = append(blocks, renderDeployKey(k))
+		}
+		sections = append(sections, "  "+jstr("deployKeys")+": [\n"+strings.Join(blocks, ",\n")+"\n  ]")
+	}
 	return "{\n" + strings.Join(sections, ",\n") + "\n}\n"
+}
+
+func renderDeployKey(k DeployKey) string {
+	fields := []string{
+		"      " + jstr("name") + ": " + jstr(k.Name),
+		"      " + jstr("repository") + ": " + jstr(k.Repository),
+		"      " + jstr("environment") + ": " + jstr(k.Environment),
+		"      " + jstr("secret") + ": " + jstr(k.Secret),
+	}
+	if k.Title != "" {
+		fields = append(fields, "      "+jstr("title")+": "+jstr(k.Title))
+	}
+	if k.Write {
+		fields = append(fields, "      "+jstr("write")+": true")
+	}
+	return "    {\n" + strings.Join(fields, ",\n") + "\n    }"
 }
 
 func renderSecret(s Secret) string {

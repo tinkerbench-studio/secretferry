@@ -122,6 +122,25 @@ var commandDocs = []commandDoc{
 		},
 	},
 	{
+		name:    "deploy-key",
+		summary: "Make an SSH deploy key and put its private half in an Actions secret.",
+		usage:   []string{"secretferry deploy-key --key <name> [--replace]"},
+		flags: []flagDoc{
+			docConfig,
+			{"key", "name", "Which of the configuration's deployKeys to make."},
+			{"replace", "", "Make a new key although the secret or the deploy key is already there: add the new key, set the secret, then delete the older deploy keys with the same title."},
+		},
+		notes: []string{
+			"It makes an ed25519 key pair in memory, adds the public half to the repository as a deploy key and sets the private half as a secret of a GitHub Actions environment, which must already exist. The private key is never an argument, a file or printed, and no other copy is made.",
+			"Without --replace it changes nothing if the secret is set or a deploy key has the title. After a failure, run it again with --replace.",
+			"Needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in, with admin access to the repository.",
+		},
+		examples: []string{
+			"secretferry deploy-key --key release",
+			"secretferry deploy-key --key release --replace",
+		},
+	},
+	{
 		name:    "config init",
 		summary: "Write a secretferry.json with no secrets in it.",
 		usage:   []string{"secretferry config init [--account <id>] [--vault <name>]"},
@@ -284,10 +303,10 @@ func overview() string {
 	var b strings.Builder
 	b.WriteString("secretferry moves a secret from where it is kept (1Password) to where it is used\n")
 	b.WriteString("(Cloudflare Secrets Store), without the value ever being an argument, a log line or\n")
-	b.WriteString("an error message.\n\n")
+	b.WriteString("an error message. It also makes SSH deploy keys for GitHub Actions.\n\n")
 	b.WriteString("Usage:\n  secretferry <command> [options]\n\nCommands:\n")
 	rows := [][2]string{}
-	for _, name := range []string{"set", "rotate", "list", "check", "provision"} {
+	for _, name := range []string{"set", "rotate", "list", "check", "provision", "deploy-key"} {
 		d, _ := docFor(name)
 		rows = append(rows, [2]string{name, d.summary})
 	}
@@ -316,6 +335,8 @@ Environment:
   CLOUDFLARE_API_TOKEN    A token with the account permission Secrets Store: Edit. If it is
                           not set and wrangler is on your PATH, 'wrangler auth token' is used.
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
+  GH_TOKEN                For deploy-key: a token with admin access to the repository.
+                          GITHUB_TOKEN is used next, then 'gh auth token'.
 
 Exit status: 0 on success, 1 on an error, 2 when run with no arguments.
 `)
