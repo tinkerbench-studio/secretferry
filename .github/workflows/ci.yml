@@ -76,24 +76,23 @@ jobs:
     needs: verified
     if: needs.verified.outputs.verified != 'true'
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@v4
       - name: install.ps1 installs
-        shell: ${{ matrix.shell }}
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
           if (-not $version) { throw 'no release found' }
-          $dir = Join-Path $env:RUNNER_TEMP 'bin'
-          .\install.ps1 -Version $version -InstallDir $dir -NoPath
-          $out = & (Join-Path $dir 'secretferry.exe') version
-          Write-Host $out
-          if ("$out" -notlike "*$version*") { throw 'wrong version' }
+          foreach ($shell in 'powershell', 'pwsh') {
+            $dir = Join-Path $env:RUNNER_TEMP $shell
+            & $shell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Version $version -InstallDir $dir -NoPath
+            if ($LASTEXITCODE) { throw "install.ps1 failed in $shell" }
+            $out = & (Join-Path $dir 'secretferry.exe') version
+            Write-Host $out
+            if ("$out" -notlike "*$version*") { throw "wrong version from $shell" }
+          }
 
   # The tool is one binary per platform, so each target must keep building.
   build:
