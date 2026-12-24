@@ -560,7 +560,9 @@ Value for acme-packages-token (typed characters are not shown):
 ```
 
 No browser is opened when the value comes from standard input or 1Password, when `provision` makes
-or reuses it, or when the entry has no `createUrl`. The browser is started without
+or reuses it, or when the entry has no `createUrl`. `set --auto-generate` at a terminal still asks for
+the value, so the page opens before you answer, even if you then press Enter to have secretferry make
+one. The browser is started without
 `CLOUDFLARE_API_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN`, `OP_CONNECT_TOKEN`
 and `OP_SESSION…` in its environment, and on Unix in its own process group, so Ctrl-C at the prompt
 does not reach it. If no browser opens (on Linux and other Unix
