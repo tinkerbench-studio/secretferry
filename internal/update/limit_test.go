@@ -1,6 +1,7 @@
 package update
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -25,5 +26,13 @@ func TestReadAtMostStopsAtTheLimit(t *testing.T) {
 	}
 	if r.read != limit+1 {
 		t.Errorf("read %d bytes of a stream limited to %d", r.read, limit)
+	}
+}
+
+func TestReadAtMostTakesExactlyTheLimit(t *testing.T) {
+	const content = "as long as the limit"
+	got, err := readAtMost(strings.NewReader(content), int64(len(content)))
+	if err != nil || string(got) != content {
+		t.Errorf("%q, %v", got, err)
 	}
 }

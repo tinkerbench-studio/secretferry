@@ -35,3 +35,22 @@ func TestTheWebsiteShowsEveryCommandsHelp(t *testing.T) {
 		}
 	}
 }
+
+// An upgrade on Windows can leave a file beside the program, so wherever
+// upgrading is described says so.
+func TestUpgradeDocsNameTheFileLeftOnWindows(t *testing.T) {
+	const left = "secretferry.exe.old"
+	doc, ok := docFor("upgrade")
+	if !ok || !strings.Contains(commandHelp(doc), left) {
+		t.Errorf("the upgrade help does not mention %s", left)
+	}
+	for _, file := range []string{"../../README.md", "../../docs/install.html"} {
+		text, err := os.ReadFile(file) //nolint:gosec // a file of this repository
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(text), left) {
+			t.Errorf("%s does not mention %s", file, left)
+		}
+	}
+}

@@ -120,7 +120,7 @@ func TestUpgradeOnWindowsBesideAnotherUpgrade(t *testing.T) {
 		switch {
 		case !c.refused && err != nil:
 			t.Errorf("%s: %v", name, err)
-		case c.refused && (err == nil || !strings.Contains(err.Error(), "secretferry version") || strings.Contains(err.Error(), "may write")):
+		case c.refused && (err == nil || !strings.Contains(err.Error(), "secretferry version") || strings.Contains(err.Error(), "may write") || strings.Contains(err.Error(), "nothing was changed")):
 			t.Errorf("%s: %v", name, err)
 		}
 		if got := read(t, exe); got != c.there {
