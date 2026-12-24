@@ -561,9 +561,10 @@ Value for acme-packages-token (typed characters are not shown):
 No browser is opened when the value comes from standard input or 1Password, when `provision` makes
 or reuses it, or when the entry has no `createUrl`. If no browser opens (on Linux and other Unix
 systems that needs `DISPLAY` or `WAYLAND_DISPLAY`), open the printed address yourself; the run goes
-on. The address must be `https` with a host, no user name or password, and no spaces. It is printed
-and saved in the file, so put nothing secret in it. There is no `config` command for it: add it to
-the JSON by hand.
+on. The address must be `https` with a host, no user name or password, and no spaces. The host must
+be ASCII, so that a look-alike letter cannot pass for another site: write an internationalised name
+in its punycode (`xn--`) form. The address is printed and saved in the file, so put nothing secret
+in it. There is no `config` command for it: add it to the JSON by hand.
 
 ### Naming conventions
 

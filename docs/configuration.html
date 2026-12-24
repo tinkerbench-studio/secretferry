@@ -44,7 +44,8 @@ environment's name, and <code>check</code> finds secrets in a target that the co
 <p>Whichever command you run, these are refused: a <code>generate</code> form that fails its own
 <code>value.rule</code>, two secrets whose templates produce the same name, a <code>source</code> of
 <code>1password</code> with no vault, a <a href="github-secrets.html#checked">target that is wrong</a>, a
-<code>createUrl</code> that is not an <code>https</code> address with a host, no user name or password and no spaces,
+<code>createUrl</code> that is not an <code>https</code> address with a host, no user name or password and no spaces
+(the host in ASCII: write an internationalised name in its punycode, <code>xn--</code>, form),
 and any unrecognised field.</p>
 <h2 id="example"><a href="#example">A complete example</a></h2>
 <div class="code"><div class="cap">examples/secretferry.json</div><pre><code>{
