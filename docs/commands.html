@@ -17,7 +17,7 @@
 <h1>Commands</h1>
 <p class="lead">This is the text each command prints for <code>--help</code>. Help needs no configuration,
 token, network or 1Password.</p>
-<p class="jump"><a href="#set"><code>set</code></a> <a href="#rotate"><code>rotate</code></a> <a href="#provision"><code>provision</code></a> <a href="#list"><code>list</code></a> <a href="#check"><code>check</code></a> <a href="#deploy-key"><code>deploy-key</code></a> <a href="#config-init"><code>config init</code></a> <a href="#config-add-secret"><code>config add-secret</code></a> <a href="#config-validate"><code>config validate</code></a> <a href="#version"><code>version</code></a></p>
+<p class="jump"><a href="#set"><code>set</code></a> <a href="#rotate"><code>rotate</code></a> <a href="#provision"><code>provision</code></a> <a href="#list"><code>list</code></a> <a href="#check"><code>check</code></a> <a href="#deploy-key"><code>deploy-key</code></a> <a href="#config-init"><code>config init</code></a> <a href="#config-add-secret"><code>config add-secret</code></a> <a href="#config-validate"><code>config validate</code></a> <a href="#upgrade"><code>upgrade</code></a> <a href="#version"><code>version</code></a></p>
 <h2 id="overview"><a href="#overview">secretferry</a></h2>
 <div class="code"><pre><code>secretferry moves a secret from where it is kept (1Password) to where it is used
 (Cloudflare Secrets Store), without the value ever being an argument, a log line or
@@ -37,13 +37,14 @@ Commands:
   deploy-key Make an SSH deploy key and put its private half in an Actions
              secret.
   config     Create and check secretferry.json: init, add-secret, validate.
+  upgrade    Upgrade to the latest release, after asking.
   version    Print the version.
   help       Show this help, or a command's: secretferry help &lt;command&gt;.
 
 Run `secretferry &lt;command&gt; --help` for a command's options and examples.
 
 Configuration:
-  Every command except version and config init reads a secretferry.json, found in the
+  Every command except version, upgrade and config init reads a secretferry.json, found in the
   working directory or the nearest parent, or named with --config. Create one with
   'secretferry config init', then add secrets with 'secretferry config add-secret'.
 
@@ -53,6 +54,8 @@ Environment:
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
   GH_TOKEN                For deploy-key: a token with admin access to the repository.
                           GITHUB_TOKEN is used next, then 'gh auth token'.
+  SECRETFERRY_NO_UPDATE_CHECK
+                          Set to anything to stop the check for a newer release.
 
 Exit status: 0 on success, 1 on an error, 2 when run with no arguments.</code></pre></div>
 <h2 id="set"><a href="#set">set</a></h2><div class="code"><pre><code>Set a new secret in Cloudflare Secrets Store.
@@ -310,7 +313,22 @@ if the file is wrong, so it suits CI. Needs no token, network or 1Password.
 
 Examples:
   secretferry config validate
-  secretferry config validate --config path/to/secretferry.json</code></pre></div><h2 id="version"><a href="#version">version</a></h2><div class="code"><pre><code>Print the version.
+  secretferry config validate --config path/to/secretferry.json</code></pre></div><h2 id="upgrade"><a href="#upgrade">upgrade</a></h2><div class="code"><pre><code>Upgrade to the latest release, after asking.
+
+Usage:
+  secretferry upgrade
+
+Looks up the latest release and, if it is newer, asks before doing anything.
+It downloads the archive for this platform, checks it against the release's
+checksums.txt and replaces the running program; if anything fails, the program
+is left as it was. It needs a terminal to ask in, and a release build.
+
+The other commands that reach the network, and version, make the same check by
+themselves: after they succeed, at a terminal, at most once a day, and
+silently if it fails. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.
+
+Examples:
+  secretferry upgrade</code></pre></div><h2 id="version"><a href="#version">version</a></h2><div class="code"><pre><code>Print the version.
 
 Usage:
   secretferry version

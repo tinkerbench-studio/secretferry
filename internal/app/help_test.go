@@ -69,10 +69,10 @@ func TestOverviewListsEveryCommandAndWhatTheyNeed(t *testing.T) {
 		}
 		for _, want := range []string{
 			"Usage:", "secretferry <command> [options]",
-			"  set ", "  rotate ", "  list ", "  check ", "  provision ", "  deploy-key ", "  config ", "  version ", "  help ",
+			"  set ", "  rotate ", "  list ", "  check ", "  provision ", "  deploy-key ", "  config ", "  upgrade ", "  version ", "  help ",
 			"secretferry <command> --help",
 			"Configuration:", "secretferry config init", "secretferry config add-secret",
-			"Environment:", "CLOUDFLARE_API_TOKEN", "Secrets Store: Edit", "wrangler auth token", "CLOUDFLARE_ACCOUNT_ID", "GH_TOKEN",
+			"Environment:", "CLOUDFLARE_API_TOKEN", "Secrets Store: Edit", "wrangler auth token", "CLOUDFLARE_ACCOUNT_ID", "GH_TOKEN", "SECRETFERRY_NO_UPDATE_CHECK",
 			"Exit status: 0 on success, 1 on an error, 2 when run with no arguments.",
 		} {
 			if !strings.Contains(out, want) {
@@ -166,7 +166,7 @@ func TestWhatTheHelpDocumentsIsWhatTheCommandAccepts(t *testing.T) {
 		}
 	}
 	for _, d := range commandDocs {
-		if _, isCommand := commandFlags[d.name]; !isCommand && d.name != "version" {
+		if _, isCommand := commandFlags[d.name]; !isCommand && d.name != "version" && d.name != "upgrade" {
 			t.Errorf("help for %q, which is not a command", d.name)
 		}
 		if d.summary == "" || len(d.usage) == 0 || len(d.examples) == 0 {
@@ -195,9 +195,9 @@ func TestEveryDocumentedExampleParsesAndFitsTheExampleConfiguration(t *testing.T
 					break
 				}
 			}
-			if d.name == "version" {
-				if strings.Join(words, " ") != "version" {
-					t.Errorf("version example %q", ex)
+			if d.name == "version" || d.name == "upgrade" {
+				if strings.Join(words, " ") != d.name {
+					t.Errorf("%s example %q", d.name, ex)
 				}
 				continue
 			}

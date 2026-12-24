@@ -56,6 +56,25 @@ Or `go install github.com/tinkerbench-studio/secretferry/cmd/secretferry@latest`
 from the [releases page](https://github.com/tinkerbench-studio/secretferry/releases) and check it
 against `checksums.txt` yourself. `secretferry version` says which one you have.
 
+### Upgrading
+
+```sh
+secretferry upgrade
+```
+
+If there is a newer full release, it asks `[y/N]`, downloads the archive for your platform, checks
+it against the release's `checksums.txt` and replaces the running program; if anything fails, the
+program is left as it was. It needs a terminal to ask in, and a release build: a `go install` or
+local build says `dev` and is not upgraded.
+
+`set`, `rotate`, `list`, `check`, `provision`, `deploy-key` and `version` make the same check by
+themselves after they succeed, at most once a day, and ask the same question. They do so only when
+standard input, output and error are all a terminal, so scripts and CI are not affected, and say
+nothing if the latest release cannot be found out. Set `SECRETFERRY_NO_UPDATE_CHECK=1` to turn it
+off. The check asks GitHub where the latest release is, with no token and nothing from your
+configuration. The checksum catches a damaged download, not a release that was itself tampered
+with, since both files come from it (the install scripts have the same limit).
+
 ### Releases
 
 The release tags say what has been released, and the next version is raised from the latest full
@@ -98,7 +117,7 @@ in it is checked to parse and to fit [`examples/secretferry.json`](examples/secr
 
 ## Quick start
 
-Every command reads a `secretferry.json`. Make one, add the secrets it should manage, and check it.
+The commands that manage secrets read a `secretferry.json`. Make one, add the secrets it should manage, and check it.
 None of these steps needs a token, the network or 1Password.
 
 ```sh
@@ -383,7 +402,7 @@ that kind of secret loses.
 secretferry looks for `secretferry.json` in the working directory and then each parent, or you pass
 `--config <file>` to any command. Unknown fields are an error. The last column shows the
 `config add-secret` flag that sets a field; `config init` sets `--account` and `--vault`. An empty
-`secrets` list is valid, but every command except `list` and `deploy-key` needs at least one
+`secrets` list is valid, but `set`, `rotate`, `check` and `provision` need at least one
 secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github-deploy-keys).
 
 | Field | Meaning |
