@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration · secretferry</title>
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
+<div class="layout">
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html" aria-current="page">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<main id="content">
+<h1>Configuration</h1>
+<p class="lead">secretferry looks for <code>secretferry.json</code> in the working directory and then each
+parent, or you pass <code>--config &lt;file&gt;</code> to any command. Unknown fields are an error.</p>
+<p>An empty <code>secrets</code> list is valid, but every command that reads the file, except
+<code>list</code>, <code>deploy-key</code> and the <code>config</code> commands, needs at least one secret.</p>
+<h2 id="fields"><a href="#fields">Fields</a></h2>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th><th>Set by</th></tr></thead><tbody><tr><td><code>source</code></td><td>Where <code>set</code> and <code>rotate</code> read a value from without <code>--source</code>: <code>prompt</code> (default), <code>stdin</code> or <code>1password</code>, which needs a vault.</td><td>by hand</td></tr><tr><td><code>cloudflare.accountId</code></td><td>The 32-character account id. <code>CLOUDFLARE_ACCOUNT_ID</code> overrides it.</td><td><code>config init --account</code></td></tr><tr><td><code>cloudflare.scopes</code></td><td>Which services may bind a new secret. Default <code>["workers"]</code>.</td><td>by hand</td></tr><tr><td><code>onePassword.vault</code></td><td>The vault that holds backups. Needed by <code>provision</code> and the <code>1password</code> source.</td><td><code>config init --vault</code></td></tr><tr><td><code>onePassword.itemTitle</code></td><td>A secret's item title; <code>{name}</code> is the secret's name. Default <code>secretferry - {name}</code>.</td><td>by hand</td></tr></tbody></table></div>
+<h2 id="secrets"><a href="#secrets">Secrets</a></h2>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th><th><code>config add-secret</code> flag</th></tr></thead><tbody><tr><td><code>secrets[].kind</code></td><td>The short name <code>--secret</code> takes.</td><td><code>--kind</code></td></tr><tr><td><code>secrets[].name</code></td><td>A name template such as <code>acme-{env}-signing-key</code>.</td><td><code>--template</code></td></tr><tr><td><code>secrets[].params</code></td><td>A regular expression for each <code>{placeholder}</code>, which a value must match in full.</td><td><code>--pattern</code></td></tr><tr><td><code>secrets[].value.rule</code></td><td><code>any</code>, <code>base64-32</code>, <code>base64url-32</code>, <code>p256-jwk</code>, <code>printable</code> or <code>regex:&lt;pattern&gt;</code>.</td><td><code>--rule</code></td></tr><tr><td><code>secrets[].value.message</code></td><td>Replaces the default text when the rule fails. Must not contain a value.</td><td><code>--message</code></td></tr><tr><td><code>secrets[].generate</code></td><td><code>base64-32</code>, <code>base64url-32</code> or <code>p256-jwk</code>. Leave out for a key someone else issues.</td><td><code>--generate</code></td></tr><tr><td><code>secrets[].defaults</code></td><td>The values <code>provision</code> uses for a placeholder when <code>--param</code> gives none; one secret per combination.</td><td><code>--default</code></td></tr><tr><td><code>secrets[].rotateWarning</code></td><td>What replacing this secret loses, shown when <code>rotate</code> is not confirmed.</td><td><code>--rotate-warning</code></td></tr></tbody></table></div>
+<p>The <code>deployKeys</code> fields are under <a href="deploy-keys.html#fields">GitHub deploy keys</a>.
+No command changes or removes a secret: edit the JSON and run <code>secretferry config validate</code>,
+which also suits CI.</p>
+<h2 id="naming"><a href="#naming">Naming conventions</a></h2>
+<p>The templates are the convention, and the tool enforces them: <code>set</code>, <code>rotate</code> and
+<code>provision</code> refuse a name no template produces, so a typo cannot write a secret under another
+environment's name, and <code>check</code> finds secrets in the store that no template would have allowed.</p>
+<h2 id="checked"><a href="#checked">What is checked on load</a></h2>
+<p>Whichever command you run, these are refused: a <code>generate</code> form that fails its own
+<code>value.rule</code>, two secrets whose templates produce the same name, a <code>source</code> of
+<code>1password</code> with no vault, and any unrecognised field.</p>
+<h2 id="example"><a href="#example">A complete example</a></h2>
+<div class="code"><div class="cap">examples/secretferry.json</div><pre><code>{
+  "cloudflare": {
+    "accountId": "0123456789abcdef0123456789abcdef"
+  },
+  "onePassword": {
+    "vault": "Acme",
+    "itemTitle": "secretferry - {name}"
+  },
+  "secrets": [
+    {
+      "kind": "signing-key",
+      "name": "acme-{env}-signing-key",
+      "params": { "env": "(sandbox|staging|production)-[0-9]{2}" },
+      "value": { "rule": "base64-32" },
+      "generate": "base64-32",
+      "defaults": { "env": ["sandbox-01", "staging-01", "production-01"] },
+      "rotateWarning": "anything signed with it stops verifying unless the old value was kept."
+    },
+    {
+      "kind": "wrapping-key",
+      "name": "acme-{env}-wrapping-key-{version}",
+      "params": {
+        "env": "(sandbox|staging|production)-[0-9]{2}",
+        "version": "[1-9][0-9]{0,5}"
+      },
+      "value": { "rule": "base64url-32" },
+      "generate": "base64url-32",
+      "defaults": { "env": ["sandbox-01", "staging-01", "production-01"] },
+      "rotateWarning": "every data key wrapped under it is unreadable afterwards unless the old value was kept; add a new version instead."
+    },
+    {
+      "kind": "vendor-api-key",
+      "name": "acme-{env}-vendor-api-key",
+      "params": { "env": "(sandbox|staging|production)-[0-9]{2}" },
+      "value": {
+        "rule": "printable",
+        "message": "The vendor key must be printable characters with no spaces or line breaks, as the vendor gives it."
+      },
+      "rotateWarning": "the old key is gone from here, so keep it until the new one is checked."
+    }
+  ],
+  "deployKeys": [
+    {
+      "name": "release",
+      "repository": "acme/widgets",
+      "environment": "release",
+      "secret": "RELEASE_DEPLOY_KEY",
+      "write": true
+    }
+  ]
+}</code></pre></div>
+<footer>MIT licensed · <a href="https://github.com/tinkerbench-studio/secretferry">Source</a> · <a href="https://github.com/tinkerbench-studio/secretferry/issues">Report a problem</a></footer>
+</main>
+</div>
+</body>
+</html>
