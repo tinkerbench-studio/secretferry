@@ -36,8 +36,10 @@ Both scripts tell you if the directory is not on your <code>PATH</code>.</p>
 <div class="code"><pre><code>secretferry upgrade</code></pre></div>
 <p>If there is a newer full release, it asks <code>[y/N]</code>, downloads the archive for your platform, checks it
 against the release's <code>checksums.txt</code> and replaces the running program. On Windows the old program may be
-left beside the new one as <code>secretferry.exe.old</code>, which you can delete and the next upgrade removes. It needs a terminal to ask in,
-and a release build: a <code>go install</code> or local build says <code>dev</code> and is not upgraded.</p>
+left beside the new one as <code>secretferry.exe.old</code>, which you can delete once no secretferry is running from
+it; the next upgrade removes it. An upgrade is refused while an older secretferry is still running from that file:
+close it and try again. If another upgrade has already put the same release in place, this one counts as done. It
+needs a terminal to ask in, and a release build: a <code>go install</code> or local build says <code>dev</code> and is not upgraded.</p>
 <p><code>set</code>, <code>rotate</code>, <code>list</code>, <code>check</code>, <code>provision</code>,
 <code>deploy-key</code> and <code>version</code> make the same check by themselves after they succeed, at most once
 a day, and ask the same question. They do so only when standard input, output and error are all a terminal, so
