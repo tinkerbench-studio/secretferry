@@ -224,7 +224,12 @@ func runDeployKey(ctx context.Context, env Env, cfg *config.Config, opts *option
 			there = append(there, fmt.Sprintf("%s already has a deploy key titled %q", key.Repository, key.Title))
 		}
 		if len(there) > 0 {
-			return nil, ferry.Errorf("Nothing was changed: %s. To make a new key, set the secret to it and then delete the old deploy key with that title, run this again with --replace.", strings.Join(there, ", and "))
+			next := "To make a new key, set the secret to it"
+			if fromItem {
+				// The item's key is used as it is, so no new one is promised.
+				next = "To set the secret to the key in the 1Password item, add that key to the repository if it is not there"
+			}
+			return nil, ferry.Errorf("Nothing was changed: %s. %s and then delete any other deploy key with that title, run this again with --replace and the same flags.", strings.Join(there, ", and "), next)
 		}
 	}
 
@@ -269,7 +274,7 @@ func runDeployKey(ctx context.Context, env Env, cfg *config.Config, opts *option
 	} else {
 		if err := repo.AddDeployKey(ctx, key.Title, pair.Public, !key.Write); err != nil {
 			if vault != nil {
-				return lines, ferry.Errorf("%v The 1Password item '%s' now holds a key that is not on GitHub: the secret and the older deploy keys are as they were. Run this again with --replace.", err, title)
+				return lines, ferry.Errorf("%v The key in the 1Password item '%s' was not added to %s: the secret and the older deploy keys are as they were. If GitHub says the key is already in use, it is a deploy key somewhere else, so use another item; otherwise run this again with --replace and the same flags.", err, title, key.Repository)
 			}
 			return lines, err
 		}

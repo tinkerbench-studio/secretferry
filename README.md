@@ -462,11 +462,11 @@ secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github
 
 | Field | Meaning |
 | --- | --- |
-| `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`. |
+| `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`, and also makes `deploy-key` [use the key in 1Password](#keeping-the-key-in-1password); `prompt` and `stdin` do not apply to it. |
 | `cloudflare.accountId` | The 32-character account id. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
 | `cloudflare.scopes` | Which services may bind a new secret. Default `["workers"]`. |
 | `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and deploy keys kept in 1Password. |
-| `onePassword.itemTitle` | A secret's item title; `{name}` is the secret's name. Default `secretferry - {name}`. |
+| `onePassword.itemTitle` | The title of a secret's or a deploy key's item; `{name}` is the secret's name, or `owner/repository/name` for a deploy key. Default `secretferry - {name}`. |
 | `secrets[].kind` | The short name `--secret` takes. `add-secret --kind` |
 | `secrets[].name` | A name template such as `acme-{env}-signing-key`. `add-secret --template` |
 | `secrets[].params` | A regular expression for each `{placeholder}`, which a value must match in full. `add-secret --pattern <placeholder>=<regex>`, once for each |

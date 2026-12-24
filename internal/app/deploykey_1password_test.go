@@ -36,7 +36,12 @@ func assertKeptFromView(t *testing.T, h *harness, g *testfake.GitHub, op *testfa
 	assertNoPrivateKey(t, h, g)
 	shown := h.stdout.String() + h.stderr.String() + strings.Join(op.Calls, "\n") + strings.Join(g.Bodies, "\n")
 	for _, item := range op.Items {
-		if body := strings.Split(item.Private, "\n")[1]; strings.Contains(shown, body) {
+		// The first line of the key itself, or the whole value when it is not PEM.
+		body := item.Private
+		if lines := strings.Split(item.Private, "\n"); len(lines) > 1 {
+			body = lines[1]
+		}
+		if strings.Contains(shown, body) {
 			t.Error("the item's private key was shown, sent or put in an argument")
 		}
 	}
@@ -89,7 +94,7 @@ func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
 		}
 
 		g.Fail = "POST /keys"
-		if code := h.itemKey(append([]string{"--replace"}, flags...)...); code != 1 || !strings.Contains(h.stderr.String(), "not on GitHub") {
+		if code := h.itemKey(append([]string{"--replace"}, flags...)...); code != 1 || !strings.Contains(h.stderr.String(), "was not added to acme/widgets") {
 			t.Errorf("exit %d, stderr %q", code, h.stderr.String())
 		}
 		if g.Secrets["RELEASE_DEPLOY_KEY"] != "old" || len(g.Keys) != 1 {
@@ -158,6 +163,7 @@ func TestDeployKeyWritesNothingToGitHubWhenTheItemFails(t *testing.T) {
 		if name == "op cannot list" && len(op.Items) != 0 {
 			t.Errorf("%s: made an item", name)
 		}
+		assertKeptFromView(t, h, g, op)
 	}
 }
 
@@ -180,6 +186,7 @@ func TestDeployKeyRefusesAnItemKeyRegisteredAnotherWay(t *testing.T) {
 		if len(g.Log) != 0 {
 			t.Errorf("%s: changed %v", name, g.Log)
 		}
+		assertKeptFromView(t, h, g, op)
 	}
 }
 
@@ -266,4 +273,73 @@ func TestDeployKeyOptsIntoOnePasswordAsASecretDoes(t *testing.T) {
 			t.Errorf("--source %s: exit %d", source, code)
 		}
 	}
+}
+
+// plainHarness is a deploy key with no onePasswordItem, under these top-level settings.
+func plainHarness(t *testing.T, top string) (*harness, *testfake.GitHub, *testfake.OnePassword) {
+	t.Helper()
+	h, g := keyHarness(t)
+	op := &testfake.OnePassword{}
+	h.env.OP = op.Run
+	h.config = filepath.Join(t.TempDir(), "secretferry.json")
+	config := `{` + top + `,"deployKeys":[{"name":"release","repository":"acme/widgets","environment":"release","secret":"RELEASE_DEPLOY_KEY"}]}`
+	if err := os.WriteFile(h.config, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return h, g, op
+}
+
+// --source 1password, or the configuration's "source", opts in by itself: the item's key is
+// used, and a missing item stops the run.
+func TestDeployKeySourceAloneUsesTheItem(t *testing.T) {
+	for name, c := range map[string]struct {
+		top   string
+		flags []string
+	}{
+		"the flag":    {`"onePassword":{"vault":"Acme"}`, []string{"--source", "1password"}},
+		"the default": {`"source":"1password","onePassword":{"vault":"Acme"}`, nil},
+	} {
+		h, g, op := plainHarness(t, c.top)
+		if code := h.itemKey(c.flags...); code != 1 || !strings.Contains(h.stderr.String(), "--auto-generate") || len(g.Log) != 0 || len(op.Items) != 0 {
+			t.Errorf("%s, no item: exit %d, requests %v, stderr %q", name, code, g.Log, h.stderr.String())
+		}
+		item := testfake.NewSSHItem("secretferry - acme/widgets/release")
+		op.Add(item)
+		if code := h.itemKey(c.flags...); code != 0 || !strings.Contains(h.stdout.String(), "No new key was made") {
+			t.Fatalf("%s: exit %d, stdout %q, stderr %q", name, code, h.stdout.String(), h.stderr.String())
+		}
+		if len(g.Keys) != 1 || g.Keys[0].Key != item.Public || publicOf(t, g.Secrets["RELEASE_DEPLOY_KEY"]) != item.Public {
+			t.Errorf("%s: keys %+v", name, g.Keys)
+		}
+		assertKeptFromView(t, h, g, op)
+	}
+}
+
+// The title is onePassword.itemTitle's, and an SSH Key item of another title is not it.
+func TestDeployKeyTakesOnlyTheItemWithItsTitle(t *testing.T) {
+	const top = `"onePassword":{"vault":"Acme","itemTitle":"key for {name}"}`
+	const title = "key for acme/widgets/release"
+	h, g, op := plainHarness(t, top)
+	other := testfake.NewSSHItem("secretferry - acme/widgets/release")
+	op.Add(other)
+	if code := h.itemKey("--source", "1password"); code != 1 || !strings.Contains(h.stderr.String(), "'"+title+"'") || len(g.Log) != 0 {
+		t.Fatalf("only another item: exit %d, requests %v, stderr %q", code, g.Log, h.stderr.String())
+	}
+	if code := h.itemKey("--auto-generate"); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, h.stderr.String())
+	}
+	if len(op.Items) != 2 || op.Items[1].Title != title || len(g.Keys) != 1 || g.Keys[0].Key != op.Items[1].Public || publicOf(t, g.Secrets["RELEASE_DEPLOY_KEY"]) == other.Public {
+		t.Errorf("items %d, keys %+v", len(op.Items), g.Keys)
+	}
+	assertKeptFromView(t, h, g, op)
+}
+
+// A key that was generated is reported although a later step fails.
+func TestDeployKeyReportsTheGeneratedItemWhenGitHubFails(t *testing.T) {
+	h, g, op := itemHarness(t, "")
+	g.Fail = "POST /keys"
+	if code := h.itemKey("--auto-generate"); code != 1 || !strings.Contains(h.stdout.String(), "1Password generated a key") || len(g.Keys) != 0 {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, h.stdout.String(), h.stderr.String())
+	}
+	assertKeptFromView(t, h, g, op)
 }
