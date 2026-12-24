@@ -145,6 +145,17 @@ func TestSetRefusesAValueGitHubWillNotHold(t *testing.T) {
 	assertUnwritten(t, g)
 }
 
+// The limit is the target's own: this value fits Secrets Store and not GitHub.
+func TestRotateRefusesAValueGitHubWillNotHold(t *testing.T) {
+	h, g := targetHarness(t, githubOnly)
+	g.Dependabot[depSecret] = "old"
+	h.answer = strings.Repeat("a", github.MaxSecretBytes+1)
+	h.refused([]string{"over 49152 bytes"}, "rotate", "--name", depName, "--confirm", depName)
+	if len(g.Log) != 0 || g.Dependabot[depSecret] != "old" {
+		t.Errorf("writes: %v", g.Log)
+	}
+}
+
 func TestSetAutoGenerateBacksAGitHubSecretUpFirst(t *testing.T) {
 	h, g := targetHarness(t, githubOnly)
 	out := h.ok("set", "--name", depName, "--auto-generate")
@@ -279,6 +290,27 @@ func TestGitHubErrorsNameThePermissionAndWriteNothing(t *testing.T) {
 					h.refused([]string{store.permission}, command)
 				})
 			}
+		}
+	}
+}
+
+// Every target is opened before anything is made, so a refusal of the second leaves the first
+// unsaved and unwritten.
+func TestProvisionSavesAndWritesNothingWhenTheSecondStoreIsRefused(t *testing.T) {
+	for _, tc := range []struct{ first, second, secrets, permission string }{
+		{depName, envName, "/environments/release/secrets", "Environments, read and write"},
+		{envName, depName, "/dependabot/secrets", "Dependabot secrets, read and write"},
+	} {
+		for _, status := range []int{401, 403, 404} {
+			t.Run(fmt.Sprint(tc.second, " ", status), func(t *testing.T) {
+				h, g := targetHarness(t, githubOnly)
+				g.Fail, g.FailStatus = "GET "+tc.secrets+"/public-key", status
+				h.refused([]string{tc.permission}, "provision", "--name", tc.first, "--name", tc.second)
+				assertUnwritten(t, g)
+				if len(g.Log) != 0 || len(h.items) != 0 || len(h.opCalls) != 0 {
+					t.Errorf("writes %v, %d items, %d op calls", g.Log, len(h.items), len(h.opCalls))
+				}
+			})
 		}
 	}
 }

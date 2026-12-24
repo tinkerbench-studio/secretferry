@@ -258,6 +258,18 @@ secretferry list     # names only, sorted
 secretferry check    # secrets in a target that your config does not name
 ```
 
+Before `set` and `rotate` read a value, they print to standard error where it will go and which
+`secretferry.json` says so, so that you can stop (Ctrl-C) if a file found in a parent directory is
+not the one you meant:
+
+```
+Destination of acme-release-token: GitHub repository acme/widgets, store actions, environment release, secret API_TOKEN.
+Configuration: /work/acme/secretferry.json
+```
+
+For a secret with no `target` the destination is `Cloudflare Secrets Store`. With the value on
+standard input or in 1Password nothing waits for you: the lines are a record of where it went.
+
 ### `set --auto-generate`
 
 With `--auto-generate`, `set` makes the value itself when none is given, in the form the secret's

@@ -13,8 +13,10 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -342,7 +344,7 @@ func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name 
 			hint = "; Enter to have secretferry make one"
 		}
 		offerCreatePage(env, kind)
-		raw, err := readValue(env, fmt.Sprintf("Value for %s (typed characters are not shown%s): ", name, hint))
+		raw, err := readValue(env, fmt.Sprintf("Value for %s (typed characters are not shown%s): ", printable(name), hint))
 		if err != nil {
 			return "", nil, err
 		}
@@ -438,6 +440,7 @@ func runSet(ctx context.Context, env Env, cfg *config.Config, opts *options) ([]
 		return nil, ferry.Errorf("%s is already set. To replace its value, use rotate.", name)
 	}
 
+	announce(env, cfg, name, dest)
 	raw, absent, err := obtain(env, cfg, opts, kind, name)
 	if err != nil {
 		return nil, err
@@ -465,6 +468,23 @@ func runSet(ctx context.Context, env Env, cfg *config.Config, opts *options) ([]
 		return nil, err
 	}
 	return lines, nil
+}
+
+// announce says where a value is about to go and which configuration says so. set and rotate
+// call it before they read the value, so that a file found in a parent directory, or one that
+// names another repository, is seen while stopping still sends nothing.
+func announce(env Env, cfg *config.Config, name string, dest destination) {
+	_, _ = fmt.Fprintf(env.Stderr, "Destination of %s: %s.\nConfiguration: %s\n", printable(name), dest.describe(), printable(cfg.Path))
+}
+
+// printable is s as it is, or quoted with escapes when it holds a character that could move the
+// cursor, start a new line or reorder the text on a terminal, or a byte that is not UTF-8, which a
+// terminal may act on by itself.
+func printable(s string) string {
+	if !utf8.ValidString(s) || strings.IndexFunc(s, func(r rune) bool { return !strconv.IsPrint(r) }) >= 0 {
+		return strconv.Quote(s)
+	}
+	return s
 }
 
 // setLine says a secret was set, and where when that is not Secrets Store.
@@ -526,6 +546,7 @@ func runRotate(ctx context.Context, env Env, cfg *config.Config, opts *options) 
 	if !exists {
 		return nil, ferry.Errorf("%s is not set yet. To create it, use set.", name)
 	}
+	announce(env, cfg, name, dest)
 	v, err := finalValue(env, cfg, opts, kind, name, dest.maxBytes())
 	if err != nil {
 		return nil, err

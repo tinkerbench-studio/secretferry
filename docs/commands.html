@@ -97,6 +97,10 @@ history. A secret that is already set is refused: use rotate to replace it.
 Neither Cloudflare nor GitHub shows a stored value again, so make your copy
 before it is set (secretferry provision and --auto-generate do that for you).
 
+Before the value is read, the destination and the configuration file that
+names it are printed to standard error. Check them: a secretferry.json found
+in a parent directory may not be the one you meant.
+
 A secret with a "createUrl" in the configuration has that address printed and
 opened in the browser before the value is asked for at a terminal.
 
@@ -143,6 +147,10 @@ Options:
 Rotating overwrites the stored value in place. What depended on the old value
 stays unreadable unless the old value was kept somewhere else. The
 configuration's rotateWarning says what that is for each secret.
+
+Before the value is read, the destination and the configuration file that
+names it are printed to standard error. Check them: a secretferry.json found
+in a parent directory may not be the one you meant.
 
 A secret with a "createUrl" in the configuration has that address printed and
 opened in the browser before the value is asked for at a terminal.
