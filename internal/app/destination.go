@@ -60,12 +60,20 @@ func (s *githubSecret) exists(ctx context.Context) (bool, error) {
 	return s.store.Has(ctx, s.target.Secret)
 }
 
+// create looks again first: GitHub's one call to write also overwrites, and the secret may have
+// been set while the value was being read. That leaves only the moment between the two requests.
 func (s *githubSecret) create(ctx context.Context, value string) error {
-	return s.store.Set(ctx, s.target.Secret, value, s.sealing)
+	if exists, err := s.exists(ctx); err != nil {
+		return err
+	} else if exists {
+		return ferry.Errorf("Nothing was written: the secret was set %s while this command ran. To replace its value, use rotate.", s.place())
+	}
+	return s.replace(ctx, value)
 }
 
-// GitHub creates and replaces with one call.
-func (s *githubSecret) replace(ctx context.Context, value string) error { return s.create(ctx, value) }
+func (s *githubSecret) replace(ctx context.Context, value string) error {
+	return s.store.Set(ctx, s.target.Secret, value, s.sealing)
+}
 
 func (*githubSecret) holder() string { return "GitHub" }
 func (*githubSecret) maxBytes() int  { return github.MaxSecretBytes }

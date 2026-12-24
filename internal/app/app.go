@@ -570,8 +570,8 @@ func runList(ctx context.Context, env Env, cfg *config.Config) ([]string, error)
 }
 
 // runCheck lists the secrets nothing in the configuration would have let this tool write: in
-// Secrets Store those no name template produces, and in each GitHub store those no target or
-// deploy key names.
+// Secrets Store those no name template of a secret without a target produces, and in each GitHub
+// store those no target or deploy key names.
 func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error) {
 	t := &targets{env: env, cfg: cfg}
 	var lines, failures []string
@@ -586,8 +586,12 @@ func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error
 		}
 		var strays []string
 		for _, name := range names {
-			if _, _, ok := cfg.Match(name); !ok {
+			switch kind, _, ok := cfg.Match(name); {
+			case !ok:
 				strays = append(strays, name)
+			case kind.Target != nil:
+				// Such as the copy left behind when a secret was moved to GitHub.
+				strays = append(strays, name+" (the configuration writes it to GitHub)")
 			}
 		}
 		if len(strays) == 0 {

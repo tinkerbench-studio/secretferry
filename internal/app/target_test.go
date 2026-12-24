@@ -368,6 +368,16 @@ func TestAMixedConfigurationListsAndChecksBoth(t *testing.T) {
 	}
 }
 
+func TestOnlyWritingCommandsAskForWriteAccess(t *testing.T) {
+	h, _ := targetHarness(t, githubOnly)
+	for command, writes := range map[string]bool{"set": true, "rotate": true, "provision": true, "list": false, "check": false} {
+		text := strings.Join(strings.Fields(h.ok(command, "--help")), " ")
+		if strings.Contains(text, "read and write") != writes || strings.Contains(text, "(read is enough)") == writes {
+			t.Errorf("%s: %q", command, text)
+		}
+	}
+}
+
 func TestValidateShowsAGitHubTargetAndAsksForNoCloudflare(t *testing.T) {
 	h, _ := targetHarness(t, githubOnly)
 	out := h.ok("config", "validate")
@@ -413,5 +423,34 @@ func TestTheExampleShowsGitHubTargetsAndKeepsTheRest(t *testing.T) {
 	b, _ := json.Marshal(read(example))
 	if string(a) != string(b) {
 		t.Errorf("the example and the tests' copy differ beyond the GitHub entries")
+	}
+}
+
+func TestSetAndProvisionDoNotOverwriteASecretSetWhileTheyRan(t *testing.T) {
+	h, g := targetHarness(t, githubOnly)
+	h.env.ReadValue = func(string) (string, error) {
+		g.Dependabot[depSecret] = "theirs"
+		return ghValue, nil
+	}
+	h.refused([]string{"Nothing was written", "use rotate"}, "set", "--name", depName)
+	if len(g.Log) != 0 || g.Dependabot[depSecret] != "theirs" || strings.Contains(h.stdout.String(), "Set ") {
+		t.Errorf("writes %v, stdout %q", g.Log, h.stdout.String())
+	}
+	assertNotSent(h, g, ghValue)
+}
+
+func TestCheckFlagsASecretsStoreCopyOfAGitHubSecret(t *testing.T) {
+	cloud := `{"cloudflare": {"accountId": "` + testfake.Account + `"}, "secrets": [{"kind": "signing-key", "name": "acme-signing-key"}, `
+	h, _ := targetHarness(t, cloud+`{"kind": "packages-token", "name": "acme-packages-token"}]}`)
+	h.envVars["CLOUDFLARE_API_TOKEN"] = "tok"
+	h.answer = signingValue
+	h.ok("set", "--name", depName)
+	// The same secret, moved to GitHub.
+	if err := os.WriteFile(h.config, []byte(cloud+depEntry+`]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.refused([]string{"1 of 1 secrets do not follow"}, "check")
+	if !strings.Contains(h.stdout.String(), "  acme-packages-token (the configuration writes it to GitHub)\n") {
+		t.Errorf("stdout %q", h.stdout.String())
 	}
 }

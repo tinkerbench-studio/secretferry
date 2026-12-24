@@ -19,7 +19,7 @@ naming convention in a `secretferry.json`; nothing project-specific is in the to
 
 ## Status
 
-Early. The commands below are implemented and covered by tests that run against an in-memory
+Early. The commands below are implemented and covered by tests that run against in-memory
 fakes of the Cloudflare and GitHub APIs and a fake `op`. **It has not yet been run against a real
 Cloudflare account or a real 1Password vault**: try it on a throwaway secret in a sandbox account first.
 
@@ -376,7 +376,8 @@ the repository permission *Environments* (`actions`) or *Dependabot secrets* (`d
 write (read is enough for `list` and `check`).
 
 `list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
-the ones there that no target and no deploy key sets.
+the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry
+with a target, such as a copy left behind by moving it to GitHub.
 
 GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.
 

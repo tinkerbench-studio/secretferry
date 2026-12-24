@@ -220,16 +220,16 @@ Options:
                    each parent).
   --help           Show this help.
 
-In Secrets Store those are the names no name template produces; in each GitHub
-store a target names, the secrets that no target and no deploy key sets. Exits
-1 and lists them if there are any: they are secrets this tool would not have
-let you write, such as one under another project's name or a typo.
+In Secrets Store those are the names no name template of a secret without a
+target produces; in each GitHub store a target names, the secrets that no
+target and no deploy key sets. Exits 1 and lists them if there are any: they
+are secrets this tool would not have let you write, such as one under another
+project's name or a typo.
 
-A secret with a "target" in the configuration goes to GitHub instead, as an
-Actions environment secret or a Dependabot secret. That needs GH_TOKEN,
-GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
+A secret with a "target" in the configuration is checked on GitHub. That needs
+GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
 fine-grained token the repository permission Environments or Dependabot
-secrets, read and write.
+secrets (read is enough).
 
 Examples:
   secretferry check</code></pre></div><h2 id="deploy-key"><a href="#deploy-key">deploy-key</a></h2><div class="code"><pre><code>Make an SSH deploy key and put its private half in an Actions secret.
