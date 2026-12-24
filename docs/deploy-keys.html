@@ -46,7 +46,7 @@ token the repository permissions <em>Administration</em> and <em>Environments</e
 <p>This adds a new deploy key, sets the secret to it, and only then deletes the older deploy keys
 <strong>with the same title</strong>. Without <code>--replace</code> nothing changes if the secret is set
 or a deploy key has the title. If a run fails part-way, nothing the secret might hold has been deleted;
-run it again with <code>--replace</code>, which also removes the key the failed run left.</p>
+run it again with <code>--replace</code> and the same flags, which also removes the key the failed run left.</p>
 <div class="note warn">Every other deploy key with that title is deleted, so do not use a title that another machine's key has. A key you made by hand has its own title and is not deleted: remove it on GitHub, or set <code>title</code> to its title before replacing.</div>
 <h2 id="onepassword"><a href="#onepassword">Keep the key in 1Password</a></h2>
 <p>Opt in the same way as for a secret, with <code>onePassword.vault</code> set:</p>
@@ -64,13 +64,19 @@ document importing one made elsewhere), and it is read back before GitHub is wri
 So an item holding an old key puts that key back on GitHub. For a new key, change the item's key in 1Password,
 or rename or archive the item and add <code>--auto-generate</code>, then run with <code>--replace</code> and then
 <code>--check</code>.</p>
-<p>If a run fails after the item was made, run it again with <code>--replace</code>. If the item's key is already
+<p>A key opted into 1Password by a flag alone is marked only by its item. So when <code>onePassword.vault</code>
+is set, a <code>--replace</code> that would make a key in memory looks for the item first, and changes nothing
+if it is there: add <code>--source 1password</code>, or rename or archive the item. If the vault cannot be
+read, the run goes on and says the item was not looked for.</p>
+<p>If a run fails after the item was made, run it again with <code>--replace</code> and the same flags. If GitHub
+says the key is already in use somewhere else, running it again does not help: remove the key from where it is,
+or use another one. If the item's key is already
 the deploy key with that title, <code>--replace</code> sets the secret again and keeps the deploy key. Nothing
 changes on GitHub if the item's key is there under another title or with other access.</p>
 <h2 id="check"><a href="#check">Check a key</a></h2>
 <div class="code"><pre><code>secretferry deploy-key --key release --check</code></pre></div>
 <p>It reads the item's public key only, writes nothing, and exits 1 unless the deploy key with that title is
-that key, with the configured access. It cannot check the Actions secret, which GitHub never shows. A key made
+that key, with the configured access, and no other deploy key has the title. It cannot check the Actions secret, which GitHub never shows. A key made
 without an item has no copy to check against.</p>
 <div class="note warn">SSH Key items are tested against a fake <code>op</code>, not a real one. Keeping a deploy key in 1Password needs a release later than v0.4.0.</div>
 <h2 id="fields"><a href="#fields">Fields</a></h2>

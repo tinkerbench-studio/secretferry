@@ -441,7 +441,7 @@ secretferry deploy-key --key release --replace
 adds a new deploy key, sets the secret to it, and only then deletes the older deploy keys **with the
 same title**. Without `--replace` the command changes nothing if the secret is set or a deploy key
 has the title. If a run fails part-way, nothing the secret might hold has been deleted; run it again
-with `--replace`, which also removes the key the failed run left.
+with `--replace` and the same flags, which also removes the key the failed run left.
 
 A key you made by hand has its own title, so it is not deleted: remove it on GitHub, or set `title`
 to its title before replacing. Every other deploy key with that title is then deleted, so do not use
@@ -478,7 +478,14 @@ secretferry deploy-key --key release --source 1password --replace
 secretferry deploy-key --key release --check
 ```
 
-If a run fails after the item was made, run it again with `--replace`, which uses the same item. If
+A key opted into 1Password by a flag alone is marked only by its item. So when `onePassword.vault`
+is set, a `--replace` that would make a key in memory looks for the item first, and changes nothing
+if it is there: add `--source 1password`, or rename or archive the item. If the vault cannot be read,
+the run goes on and says the item was not looked for.
+
+If a run fails after the item was made, run it again with `--replace` and the same flags, which uses
+the same item. If GitHub says the key is already in use somewhere else, running it again does not
+help: remove the key from where it is, or use another one. If
 the item's key is already the deploy key with that title, `--replace` sets the secret again and keeps
 the deploy key. It changes nothing on GitHub if the item's key is there under another title or with
 other access.
@@ -490,7 +497,7 @@ secretferry deploy-key --key release --check
 ```
 
 It reads the item's public key only, writes nothing, and exits 1 unless the deploy key with that
-title is that key, with the configured access. It cannot check the Actions secret, which GitHub
+title is that key, with the configured access, and no other deploy key has the title. It cannot check the Actions secret, which GitHub
 never shows. A key made without an item has no copy anywhere, so there is nothing to check it
 against: replace it from an item first.
 

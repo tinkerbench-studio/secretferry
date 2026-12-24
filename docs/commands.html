@@ -264,12 +264,14 @@ Options:
   --auto-generate    If the deploy key has no 1Password item, have 1Password
                      generate one, read it back, and only then write to
                      GitHub.
-  --replace          Make a new key although the secret or the deploy key is
-                     already there: add the new key, set the secret, then
-                     delete the older deploy keys with the same title.
+  --replace          Go ahead although the secret or the deploy key is already
+                     there: add the key (a new one, or the 1Password item's),
+                     set the secret, then delete the older deploy keys with
+                     the same title.
   --check            Change nothing: compare the public key in the deploy
                      key's 1Password item with the repository's deploy key,
-                     and exit 1 if they differ.
+                     and exit 1 if they differ or another deploy key has the
+                     title.
   --help             Show this help.
 
 It makes an ed25519 key pair in memory, adds the public half to the repository
@@ -286,7 +288,10 @@ as it is, also with --replace. --check compares that item with GitHub; it
 cannot check the secret, which GitHub never shows.
 
 Without --replace it changes nothing if the secret is set or a deploy key has
-the title. After a failure, run it again with --replace.
+the title. After a failure, run it again with --replace and the same flags,
+unless the message says otherwise. A --replace that would make a key in memory
+changes nothing if the onePassword.vault has an SSH Key item for this deploy
+key.
 
 Needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in, with admin access
 to the repository.
