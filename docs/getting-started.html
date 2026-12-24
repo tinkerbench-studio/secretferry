@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · secretferry</title>
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
+<div class="layout">
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html" aria-current="page">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<main id="content">
+<h1>Getting started</h1>
+<p class="lead">Every command except <code>version</code> and <code>config init</code> reads a
+<code>secretferry.json</code>. Make one, add the secrets it should manage, and check it. None of these
+steps needs a token, the network or 1Password.</p>
+<h2 id="configure"><a href="#configure">1. Write the configuration</a></h2>
+<div class="code"><div class="cap">Shell</div><pre><code># 1. An empty configuration, with your Cloudflare account and 1Password vault.
+secretferry config init --account 0123456789abcdef0123456789abcdef --vault Acme
+
+# 2. Describe a secret: its name, what the value must look like, and how to make it.
+secretferry config add-secret \
+  --kind signing-key \
+  --template 'acme-{env}-signing-key' \
+  --pattern 'env=(sandbox|staging|production)-[0-9]{2}' \
+  --rule base64-32 \
+  --generate base64-32 \
+  --default env=sandbox-01 --default env=staging-01 --default env=production-01 \
+  --rotate-warning 'anything signed with it stops verifying unless the old value was kept.'
+
+# 3. Check it, and see what it means.
+secretferry config validate</code></pre></div>
+<p><code>init</code> writes a file with no secrets in it, never over one that is there. Each
+<code>add-secret</code> adds one secret, after checking the whole file, so a refused add leaves it as it was.</p>
+<h3 id="ask"><a href="#ask">Or let it ask</a></h3>
+<p>Run <code>secretferry config add-secret</code> with no arguments <strong>in a terminal</strong> and it
+asks one question at a time, offering a default for each. Nothing is written until you confirm, Ctrl-C
+stops it, and it prints the flags that would do the same, ready to copy into a script.</p>
+<h2 id="token"><a href="#token">2. Give it a token</a></h2>
+<div class="code"><div class="cap">Linux and macOS</div><pre><code>export CLOUDFLARE_API_TOKEN=…</code></pre></div>
+<div class="code"><div class="cap">Windows (PowerShell)</div><pre><code>$env:CLOUDFLARE_API_TOKEN = '…'</code></pre></div>
+<h2 id="use"><a href="#use">3. Set secrets</a></h2>
+<p>Make a key for every environment, save each in 1Password, check the copy reads back, and only then
+set it in Secrets Store. It is safe to run again after a failure.</p>
+<div class="code"><pre><code>secretferry provision --secret signing-key</code></pre></div>
+<p>Or set a value you already have:</p>
+<div class="code"><pre><code>secretferry set --name acme-sandbox-01-signing-key              # asks at a prompt that shows nothing
+secretferry set --name acme-sandbox-01-signing-key &lt; key.txt    # from standard input (sh)
+secretferry set --secret signing-key --param env=sandbox-01 --source 1password</code></pre></div>
+<h2 id="auto"><a href="#auto">Let set make the value</a></h2>
+<div class="code"><pre><code>secretferry set --name acme-sandbox-01-signing-key --auto-generate</code></pre></div>
+<p>If no value is given (a blank answer, blank standard input, or no 1Password item yet), secretferry
+makes one in the secret's <code>generate</code> form, saves it as a 1Password item and reads it back
+before Cloudflare is written to.</p>
+<ul>
+<li>A value that <strong>is</strong> given is used as it is or refused. It is never replaced by a made one.</li>
+<li>If the 1Password item already exists, that value is used, and the output says so.</li>
+<li>It needs <code>onePassword.vault</code> and a <code>generate</code> form; otherwise nothing is written.</li>
+</ul>
+<h2 id="rotate"><a href="#rotate">Replace a value</a></h2>
+<p>Rotation replaces a value that cannot be read back, so the name is typed twice:</p>
+<div class="code"><pre><code>secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key</code></pre></div>
+<h2 id="look"><a href="#look">See what is there</a></h2>
+<div class="code"><pre><code>secretferry list     # names only, sorted
+secretferry check    # secrets in the store that no name template produces</code></pre></div>
+<h2 id="p256"><a href="#p256">An ES256 signing key</a></h2>
+<p>For a P-256 private key as a JSON Web Key (for example for <code>private_key_jwt</code>, RFC 7523),
+use <code>p256-jwk</code> as both the rule and the generate form:</p>
+<div class="code"><pre><code>secretferry config add-secret \
+  --kind client-key \
+  --template 'acme-{env}-client-key' \
+  --pattern 'env=(sandbox|staging|production)-[0-9]{2}' \
+  --rule p256-jwk --generate p256-jwk \
+  --default env=sandbox-01 --default env=staging-01 --default env=production-01
+secretferry provision --secret client-key</code></pre></div>
+<p>The value is one line of JSON, as WebCrypto's <code>exportKey("jwk", key)</code> writes it:</p>
+<div class="code"><pre><code>{"crv":"P-256","d":"…","ext":true,"key_ops":["sign"],"kty":"EC","x":"…","y":"…"}</code></pre></div>
+<p>A Worker reads it with <code>JSON.parse(await env.CLIENT_KEY.get())</code> and
+<code>crypto.subtle.importKey("jwk", …)</code>. The public half (<code>x</code>, <code>y</code>) is in the
+same value. A key you supply must be an EC P-256 key whose <code>x</code> and <code>y</code> match
+<code>d</code>, and <code>alg</code>, <code>use</code> and <code>key_ops</code>, when present, must say
+<code>ES256</code>, <code>sig</code> and <code>sign</code>.</p>
+<div class="note warn">Reading a JSON value back from 1Password is tested against a fake <code>op</code>, not a real one. If a key does not read back, the run stops before Cloudflare is written to and says so.</div>
+<footer>MIT licensed · <a href="https://github.com/tinkerbench-studio/secretferry">Source</a> · <a href="https://github.com/tinkerbench-studio/secretferry/issues">Report a problem</a></footer>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install · secretferry</title>
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
+<div class="layout">
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html" aria-current="page">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<main id="content">
+<h1>Install</h1>
+<p class="lead">Each script downloads the latest release for your platform (amd64 or arm64), checks it
+against the release's <code>checksums.txt</code>, and installs it without administrator rights.</p>
+<h2 id="unix"><a href="#unix">Linux and macOS</a></h2>
+<div class="code"><pre><code>curl -fsSL https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.sh | sh</code></pre></div>
+<p>Installs to <code>~/.local/bin</code>.</p>
+<h2 id="windows"><a href="#windows">Windows (PowerShell)</a></h2>
+<div class="code"><pre><code>irm https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.ps1 | iex</code></pre></div>
+<p>Installs to <code>%LOCALAPPDATA%\Programs\secretferry</code> and adds it to your user <code>PATH</code>.
+Both scripts tell you if the directory is not on your <code>PATH</code>.</p>
+<h2 id="choose"><a href="#choose">Choose a version or a directory</a></h2>
+<div class="code"><div class="cap">Linux and macOS</div><pre><code>curl -fsSL https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.sh | SECRETFERRY_INSTALL_DIR=/usr/local/bin sh -s -- v0.2.1</code></pre></div>
+<div class="code"><div class="cap">Windows</div><pre><code>Invoke-WebRequest https://github.com/tinkerbench-studio/secretferry/releases/latest/download/install.ps1 -OutFile install.ps1
+.\install.ps1 -Version v0.2.1 -InstallDir C:\tools   # add -NoPath to leave your PATH alone</code></pre></div>
+<h2 id="other"><a href="#other">Other ways</a></h2>
+<div class="code"><pre><code>go install github.com/tinkerbench-studio/secretferry/cmd/secretferry@latest</code></pre></div>
+<p>Or download an archive from the <a href="https://github.com/tinkerbench-studio/secretferry/releases">releases page</a> and check it against
+<code>checksums.txt</code> yourself. <code>secretferry version</code> says which one you have.</p>
+<h2 id="need"><a href="#need">What else you need</a></h2>
+<p>For Cloudflare commands:</p>
+<ul>
+<li>A token with the account permission <em>Secrets Store: Edit</em>, in <code>CLOUDFLARE_API_TOKEN</code>.
+If none is set and <code>wrangler</code> is on your <code>PATH</code> after <code>wrangler login</code>,
+secretferry borrows that login. Wrangler is never required, and that login may lack the permission.</li>
+<li>The <a href="https://developer.1password.com/docs/cli/">1Password CLI</a> (<code>op</code>, or
+<code>op.exe</code> under WSL), signed in, for <code>provision</code>, <code>--auto-generate</code> and
+<code>--source 1password</code>.</li>
+</ul>
+<p>Deploy keys need only a <a href="deploy-keys.html#token">GitHub token</a>.</p>
+<h2 id="releases"><a href="#releases">Releases and prereleases</a></h2>
+<p>A merge to <code>main</code> that changes the tool publishes a prerelease such as
+<code>v0.2.1-pre.1</code>. It is never marked latest, so the install commands above skip it; pass its
+version to install it. Full releases are cut on demand, and their notes list the pull requests merged
+since the last one.</p>
+<footer>MIT licensed · <a href="https://github.com/tinkerbench-studio/secretferry">Source</a> · <a href="https://github.com/tinkerbench-studio/secretferry/issues">Report a problem</a></footer>
+</main>
+</div>
+</body>
+</html>

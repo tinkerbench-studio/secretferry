@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub deploy keys · secretferry</title>
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
+<div class="layout">
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html" aria-current="page">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<main id="content">
+<h1>GitHub deploy keys</h1>
+<p class="lead">A workflow that pushes to its own repository can do it with a deploy key held in an
+environment secret. One command makes it.</p>
+<div class="note"><code>deploy-key</code> needs <strong>v0.3.0</strong> or later. <code>secretferry version</code> says which one you have.</div>
+<h2 id="make"><a href="#make">Make a key</a></h2>
+<div class="code"><div class="cap">secretferry.json (no Cloudflare or 1Password settings needed)</div><pre><code>{
+  "deployKeys": [
+    {
+      "name": "release",
+      "repository": "acme/widgets",
+      "environment": "release",
+      "secret": "RELEASE_DEPLOY_KEY",
+      "write": true
+    }
+  ]
+}</code></pre></div>
+<div class="code"><pre><code>secretferry deploy-key --key release</code></pre></div>
+<p>It makes an ed25519 key pair in memory, adds the public half to the repository as a deploy key and sets
+the private half as the environment secret, encrypted to the environment's key before it is sent. The
+private key is never an argument, a file or printed, and it has the Unix line endings and final newline
+OpenSSH needs, whatever system made it.</p>
+<p>No copy is kept: a lost deploy key is replaced, not recovered. The environment must already exist
+(Settings, Environments).</p>
+<h2 id="token"><a href="#token">The token</a></h2>
+<p>It needs admin access to the repository, from <code>GH_TOKEN</code>, <code>GITHUB_TOKEN</code> or the
+<a href="https://cli.github.com">gh CLI</a>'s login: the <code>repo</code> scope, or for a fine-grained
+token the repository permissions <em>Administration</em> and <em>Environments</em>, both read and write.</p>
+<h2 id="replace"><a href="#replace">Replace a key</a></h2>
+<div class="code"><pre><code>secretferry deploy-key --key release --replace</code></pre></div>
+<p>This adds a new deploy key, sets the secret to it, and only then deletes the older deploy keys
+<strong>with the same title</strong>. Without <code>--replace</code> nothing changes if the secret is set
+or a deploy key has the title. If a run fails part-way, nothing the secret might hold has been deleted;
+run it again with <code>--replace</code>, which also removes the key the failed run left.</p>
+<div class="note warn">Every other deploy key with that title is deleted, so do not use a title that another machine's key has. A key you made by hand has its own title and is not deleted: remove it on GitHub, or set <code>title</code> to its title before replacing.</div>
+<h2 id="fields"><a href="#fields">Fields</a></h2>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>deployKeys[].name</code></td><td>The short name <code>--key</code> takes.</td></tr><tr><td><code>deployKeys[].repository</code></td><td><code>owner/name</code>: where the deploy key and the environment are.</td></tr><tr><td><code>deployKeys[].environment</code></td><td>The GitHub Actions environment that holds the secret.</td></tr><tr><td><code>deployKeys[].secret</code></td><td>The environment secret that gets the private key.</td></tr><tr><td><code>deployKeys[].title</code></td><td>The deploy key's title on GitHub. Default <code>secretferry: &lt;environment&gt;/&lt;secret&gt;</code>.</td></tr><tr><td><code>deployKeys[].write</code></td><td><code>true</code> lets the key push. Default <code>false</code>: read only.</td></tr></tbody></table></div>
+<footer>MIT licensed · <a href="https://github.com/tinkerbench-studio/secretferry">Source</a> · <a href="https://github.com/tinkerbench-studio/secretferry/issues">Report a problem</a></footer>
+</main>
+</div>
+</body>
+</html>

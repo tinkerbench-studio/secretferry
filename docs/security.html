@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How values are protected · secretferry</title>
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
+<div class="layout">
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html" aria-current="page">How values are protected</a></li></ul></nav>
+<main id="content">
+<h1>How values are protected</h1>
+<p class="lead">A value in an argument is in a process list and a shell history, so there is no option for one.</p>
+<h2 id="backup"><a href="#backup">Backup before sending</a></h2>
+<p>Cloudflare never returns a stored value, to anyone, so <strong>the only copy of a key is the one made
+before it is sent</strong>. <code>provision</code> and <code>set --auto-generate</code> save the key in
+1Password and read it back before they touch Cloudflare. A plain <code>set</code> or <code>rotate</code>
+makes no copy: keep your own.</p>
+<h2 id="paths"><a href="#paths">Where a value goes</a></h2>
+<ul>
+<li>It is read from the chosen source (a prompt, standard input or the 1Password item) and goes to
+Cloudflare in a request body and nowhere else, apart from a 1Password backup.</li>
+<li>It is passed to <code>op</code> on standard input, never as an argument.</li>
+<li><code>list</code> and <code>check</code> print names, never values.</li>
+</ul>
+<h2 id="errors"><a href="#errors">Errors never quote it</a></h2>
+<ul>
+<li>An unknown option or a stray word is refused <strong>without being quoted</strong>, since it may be the
+value; so are a <code>--name</code>, <code>--secret</code> or <code>--param</code> that does not fit the
+configuration.</li>
+<li>An error from the Cloudflare API is shown with the value replaced by <code>[redacted]</code>, whether the
+API echoes it as typed or JSON-escaped.</li>
+</ul>
+<h2 id="guard"><a href="#guard">Guards against mistakes</a></h2>
+<ul>
+<li><code>set</code> refuses a secret that is already set.</li>
+<li><code>rotate</code> needs <code>--confirm &lt;name&gt;</code> and says what that kind of secret loses.</li>
+<li>Names must fit a <a href="configuration.html#naming">configured template</a>.</li>
+</ul>
+<footer>MIT licensed · <a href="https://github.com/tinkerbench-studio/secretferry">Source</a> · <a href="https://github.com/tinkerbench-studio/secretferry/issues">Report a problem</a></footer>
+</main>
+</div>
+</body>
+</html>

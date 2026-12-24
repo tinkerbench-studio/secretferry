@@ -3,6 +3,8 @@
 Moves a secret from where it is kept to where it is used, without the value ever being an
 argument, a log line or an error message.
 
+**Documentation: <https://tinkerbench-studio.github.io/secretferry/>**
+
 Today that means **1Password → Cloudflare Secrets Store**, and new SSH deploy keys into
 **GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)). The tool is built around two plain
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
