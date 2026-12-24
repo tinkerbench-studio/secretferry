@@ -27,6 +27,8 @@ makes no copy: keep your own.</p>
 Cloudflare in a request body and nowhere else, apart from a 1Password backup.</li>
 <li>It is passed to <code>op</code> on standard input, never as an argument.</li>
 <li><code>list</code> and <code>check</code> print names, never values.</li>
+<li>A deploy key's private half goes only into the Actions secret. With a <code>onePasswordItem</code> it is
+read from <code>op</code>'s output; <code>deploy-key --check</code> never asks for it.</li>
 </ul>
 <h2 id="errors"><a href="#errors">Errors never quote it</a></h2>
 <ul>

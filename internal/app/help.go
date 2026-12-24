@@ -124,20 +124,23 @@ var commandDocs = []commandDoc{
 	{
 		name:    "deploy-key",
 		summary: "Make an SSH deploy key and put its private half in an Actions secret.",
-		usage:   []string{"secretferry deploy-key --key <name> [--replace]"},
+		usage:   []string{"secretferry deploy-key --key <name> [--replace | --check]"},
 		flags: []flagDoc{
 			docConfig,
-			{"key", "name", "Which of the configuration's deployKeys to make."},
+			{"key", "name", "Which of the configuration's deployKeys to make or check."},
 			{"replace", "", "Make a new key although the secret or the deploy key is already there: add the new key, set the secret, then delete the older deploy keys with the same title."},
+			{"check", "", "Change nothing: compare the public key in the deploy key's 1Password item with the repository's deploy key, and exit 1 if they differ."},
 		},
 		notes: []string{
 			"It makes an ed25519 key pair in memory, adds the public half to the repository as a deploy key and sets the private half as a secret of a GitHub Actions environment, which must already exist. The private key is never an argument, a file or printed, and no other copy is made.",
+			"A deploy key with a onePasswordItem uses the key of that 1Password SSH Key item instead, which is then the copy; with createItem, 1Password generates the item first if there is none. --check needs an item, and cannot check the secret, which GitHub never shows.",
 			"Without --replace it changes nothing if the secret is set or a deploy key has the title. After a failure, run it again with --replace.",
 			"Needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in, with admin access to the repository.",
 		},
 		examples: []string{
 			"secretferry deploy-key --key release",
 			"secretferry deploy-key --key release --replace",
+			"secretferry deploy-key --key release --check",
 		},
 	},
 	{

@@ -80,7 +80,7 @@ You also need:
   `wrangler login`, secretferry will borrow that login when no token is set; wrangler is never
   required, and that login may lack the permission;
 - the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`, or `op.exe` under WSL),
-  signed in, for `provision` and `--source 1password`.
+  signed in, for `provision`, `--source 1password` and a deploy key with a `onePasswordItem`.
 
 ## Getting help
 
@@ -326,7 +326,8 @@ It makes an ed25519 key pair in memory, adds the public half to the repository a
 sets the private half as the environment secret, encrypted to the environment's key before it is
 sent. The private key is never an argument, a file or printed, and it has Unix line endings and the
 final newline OpenSSH needs, whatever system made it. No copy is kept: a deploy key that is lost is
-replaced, not recovered. The environment must already exist (Settings, Environments).
+replaced, not recovered (unless it is [kept in 1Password](#keeping-the-key-in-1password)). The
+environment must already exist (Settings, Environments).
 
 It needs a token with admin access to the repository, from `GH_TOKEN`, `GITHUB_TOKEN` or the
 [`gh` CLI](https://cli.github.com)'s login: the `repo` scope, or for a fine-grained token the
@@ -347,6 +348,51 @@ A key you made by hand has its own title, so it is not deleted: remove it on Git
 to its title before replacing. Every other deploy key with that title is then deleted, so do not use
 a title that another machine's key has.
 
+### Keeping the key in 1Password
+
+This is opt-in, per deploy key. Name an SSH Key item, and set `onePassword.vault`:
+
+```json
+{
+  "onePassword": { "vault": "Acme" },
+  "deployKeys": [
+    {
+      "name": "release",
+      "repository": "acme/widgets",
+      "environment": "release",
+      "secret": "RELEASE_DEPLOY_KEY",
+      "onePasswordItem": "acme release deploy key",
+      "createItem": true
+    }
+  ]
+}
+```
+
+`deploy-key` then uses that item's key instead of making its own, so the item is the copy. With no
+such item it stops, unless `createItem` is `true`: then **1Password generates** an ed25519 key as a
+new item (the `op` CLI does not document importing one made elsewhere), and it is read back before
+GitHub is written to. The private key is read from `op`'s output and goes only into the secret.
+
+If the item's key is already the deploy key with that title, `--replace` sets the secret again and
+keeps the deploy key. To change the key, change the item's key, or name a new item, and run with
+`--replace`. It changes nothing on GitHub if the item's key is there under another title or with
+other access.
+
+To check that the repository's deploy key is still the one in the item:
+
+```sh
+secretferry deploy-key --key release --check
+```
+
+It reads the item's public key only, writes nothing, and exits 1 unless the deploy key with that
+title is that key, with the configured access. It cannot check the Actions secret, which GitHub
+never shows. A key made without an item has no copy anywhere, so there is nothing to check it
+against: replace it from an item first.
+
+This handling of SSH Key items has been tested against a fake `op`, **not a real one**.
+
+### Fields
+
 | Field | Meaning |
 | --- | --- |
 | `deployKeys[].name` | The short name `--key` takes. |
@@ -355,6 +401,8 @@ a title that another machine's key has.
 | `deployKeys[].secret` | The environment secret that gets the private key, such as `RELEASE_DEPLOY_KEY`. |
 | `deployKeys[].title` | The deploy key's title on GitHub. Default `secretferry: <environment>/<secret>`. |
 | `deployKeys[].write` | `true` lets the key push. Default `false`: read only. |
+| `deployKeys[].onePasswordItem` | The title of an SSH Key item in `onePassword.vault` whose key is used. Default: none, and a new key is made with no copy. |
+| `deployKeys[].createItem` | `true` has 1Password generate that item when there is none. Default `false`. |
 
 There is no `config` command for these: edit the JSON and run `secretferry config validate`.
 `set`, `rotate` and `provision` write to Cloudflare only.
@@ -391,7 +439,7 @@ secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github
 | `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`. |
 | `cloudflare.accountId` | The 32-character account id. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
 | `cloudflare.scopes` | Which services may bind a new secret. Default `["workers"]`. |
-| `onePassword.vault` | The vault that holds backups. Needed by `provision` and the `1password` source. |
+| `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and `deployKeys[].onePasswordItem`. |
 | `onePassword.itemTitle` | A secret's item title; `{name}` is the secret's name. Default `secretferry - {name}`. |
 | `secrets[].kind` | The short name `--secret` takes. `add-secret --kind` |
 | `secrets[].name` | A name template such as `acme-{env}-signing-key`. `add-secret --template` |

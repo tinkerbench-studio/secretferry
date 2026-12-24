@@ -73,6 +73,9 @@ func New(token, name string) *Repo {
 type DeployKey struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
+	// Key is the public key, as an authorized_keys line without a comment.
+	Key      string `json:"key"`
+	ReadOnly bool   `json:"read_only"`
 }
 
 // SealingKey is an environment's public key: a secret is encrypted to it before it is sent.

@@ -197,22 +197,30 @@ Examples:
   secretferry check</code></pre></div><h2 id="deploy-key"><a href="#deploy-key">deploy-key</a></h2><div class="code"><pre><code>Make an SSH deploy key and put its private half in an Actions secret.
 
 Usage:
-  secretferry deploy-key --key &lt;name&gt; [--replace]
+  secretferry deploy-key --key &lt;name&gt; [--replace | --check]
 
 Options:
   --config &lt;file&gt;  Use this configuration file instead of the nearest
                    secretferry.json (looked for in the working directory, then
                    each parent).
-  --key &lt;name&gt;     Which of the configuration's deployKeys to make.
+  --key &lt;name&gt;     Which of the configuration's deployKeys to make or check.
   --replace        Make a new key although the secret or the deploy key is
                    already there: add the new key, set the secret, then delete
                    the older deploy keys with the same title.
+  --check          Change nothing: compare the public key in the deploy key's
+                   1Password item with the repository's deploy key, and exit 1
+                   if they differ.
   --help           Show this help.
 
 It makes an ed25519 key pair in memory, adds the public half to the repository
 as a deploy key and sets the private half as a secret of a GitHub Actions
 environment, which must already exist. The private key is never an argument, a
 file or printed, and no other copy is made.
+
+A deploy key with a onePasswordItem uses the key of that 1Password SSH Key
+item instead, which is then the copy; with createItem, 1Password generates the
+item first if there is none. --check needs an item, and cannot check the
+secret, which GitHub never shows.
 
 Without --replace it changes nothing if the secret is set or a deploy key has
 the title. After a failure, run it again with --replace.
@@ -222,7 +230,8 @@ to the repository.
 
 Examples:
   secretferry deploy-key --key release
-  secretferry deploy-key --key release --replace</code></pre></div><h2 id="config-init"><a href="#config-init">config init</a></h2><div class="code"><pre><code>Write a secretferry.json with no secrets in it.
+  secretferry deploy-key --key release --replace
+  secretferry deploy-key --key release --check</code></pre></div><h2 id="config-init"><a href="#config-init">config init</a></h2><div class="code"><pre><code>Write a secretferry.json with no secrets in it.
 
 Usage:
   secretferry config init [--account &lt;id&gt;] [--vault &lt;name&gt;]

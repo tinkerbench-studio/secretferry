@@ -103,6 +103,13 @@ func runValidate(env Env, opts *options) ([]string, error) {
 			fmt.Sprintf("    secret:     %s in the %s environment", k.Secret, k.Environment),
 			"    title:      "+k.Title,
 		)
+		if k.OnePasswordItem != "" {
+			item := "    1Password:  " + k.OnePasswordItem
+			if k.CreateItem {
+				item += " (generated if there is none)"
+			}
+			lines = append(lines, item)
+		}
 	}
 
 	// Things that are not wrong in the file but will stop a command that needs them.

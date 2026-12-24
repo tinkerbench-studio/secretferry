@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/tinkerbench-studio/secretferry/internal/config"
 	"github.com/tinkerbench-studio/secretferry/internal/ferry"
+	"github.com/tinkerbench-studio/secretferry/internal/source/onepassword"
 	"github.com/tinkerbench-studio/secretferry/internal/sshkey"
 	"github.com/tinkerbench-studio/secretferry/internal/target/github"
 )
@@ -46,15 +48,134 @@ func connectGitHub(env Env, repository string) (*github.Repo, error) {
 	return repo, nil
 }
 
-// runDeployKey makes a key pair, registers the public half as a deploy key and sets the
+func accessName(write bool) string {
+	if write {
+		return "read and write"
+	}
+	return "read only"
+}
+
+// itemKey is the pair held by the deploy key's 1Password item. If there is none and the
+// configuration asks for it, 1Password generates one first, and it is read back like any
+// other. made says an item was created, also when what follows failed.
+func itemKey(vault *onepassword.Client, key config.DeployKey) (pair sshkey.Pair, made bool, err error) {
+	title := key.OnePasswordItem
+	id, found, err := vault.FindSSHKey(title)
+	if err != nil {
+		return pair, false, err
+	}
+	if !found {
+		if !key.CreateItem {
+			return pair, false, ferry.Errorf("The %s vault has no SSH Key item titled '%s'. Add it in 1Password, or set \"createItem\": true to have one generated.", vault.Vault, title)
+		}
+		if err := vault.GenerateSSHKey(title); err != nil {
+			return pair, false, err
+		}
+		made = true
+		if id, found, err = vault.FindSSHKey(title); err != nil {
+			return pair, made, err
+		}
+		if !found {
+			return pair, made, ferry.Errorf("The new 1Password item '%s' could not be read back.", title)
+		}
+	}
+	private, err := vault.PrivateKey(id)
+	if err != nil {
+		return pair, made, err
+	}
+	public, err := vault.PublicKey(id)
+	if err != nil {
+		return pair, made, err
+	}
+	pair, err = sshkey.FromPrivate(private)
+	if err != nil {
+		return sshkey.Pair{}, made, ferry.Errorf("The private key in the 1Password item '%s' cannot be used: %v.", title, err)
+	}
+	// --check goes by the item's public key, so it has to be the private key's.
+	if !sshkey.SamePublic(public, pair.Public) {
+		return sshkey.Pair{}, made, ferry.Errorf("The public and private keys in the 1Password item '%s' do not match.", title)
+	}
+	return pair, made, nil
+}
+
+// runCheckDeployKey compares the public key in the deploy key's 1Password item with the
+// repository's deploy key. It writes nothing and never asks for the private key.
+func runCheckDeployKey(ctx context.Context, env Env, cfg *config.Config, key config.DeployKey) ([]string, error) {
+	if key.OnePasswordItem == "" {
+		return nil, ferry.Errorf("--check compares a 1Password item with GitHub, and the deploy key %q has no \"onePasswordItem\".", key.Name)
+	}
+	vault, err := vaultClient(env, cfg)
+	if err != nil {
+		return nil, err
+	}
+	repo, err := connectGitHub(env, key.Repository)
+	if err != nil {
+		return nil, err
+	}
+	all, err := repo.DeployKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, found, err := vault.FindSSHKey(key.OnePasswordItem)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, ferry.Errorf("The %s vault has no SSH Key item titled '%s'.", vault.Vault, key.OnePasswordItem)
+	}
+	public, err := vault.PublicKey(id)
+	if err != nil {
+		return nil, err
+	}
+	item := fmt.Sprintf("the 1Password item '%s' in the %s vault", key.OnePasswordItem, vault.Vault)
+	var match *github.DeployKey
+	titled := 0
+	for i, k := range all {
+		if k.Title == key.Title {
+			titled++
+		}
+		if sshkey.SamePublic(k.Key, public) {
+			match = &all[i]
+		}
+	}
+	switch {
+	case match == nil && titled == 0:
+		return nil, ferry.Errorf("No match: %s has no deploy key titled %q, and none with the key in %s.", key.Repository, key.Title, item)
+	case match == nil:
+		return nil, ferry.Errorf("No match: the deploy key titled %q on %s is not the key in %s.", key.Title, key.Repository, item)
+	case match.Title != key.Title:
+		return nil, ferry.Errorf("No match: the key in %s is the deploy key %q on %s, not one titled %q.", item, match.Title, key.Repository, key.Title)
+	case match.ReadOnly == key.Write:
+		return nil, ferry.Errorf("The deploy key %q on %s is the key in %s, but it is %s and the configuration says %s.", key.Title, key.Repository, item, accessName(!match.ReadOnly), accessName(key.Write))
+	}
+	lines := []string{fmt.Sprintf("The deploy key %q on %s matches %s (%s).", key.Title, key.Repository, item, accessName(key.Write))}
+	if titled > 1 {
+		lines = append(lines, fmt.Sprintf("%d other deploy key(s) there have that title and are not this key.", titled-1))
+	}
+	return append(lines, fmt.Sprintf("The secret %s is not checked: GitHub never shows its value.", key.Secret)), nil
+}
+
+// runDeployKey makes a key pair, or takes the one in the deploy key's 1Password item, registers the public half as a deploy key and sets the
 // private half as an environment secret, and only then deletes the keys it replaces: those
 // with the same title. A run that fails part-way leaves whatever key the secret holds in
-// place, and running it again with --replace finishes the job. The private half is made in
-// memory and goes nowhere but into the secret.
+// place, and running it again with --replace finishes the job. Without an item the private
+// half is made in memory and goes nowhere but into the secret.
 func runDeployKey(ctx context.Context, env Env, cfg *config.Config, opts *options) ([]string, error) {
 	key, err := chooseDeployKey(cfg, opts)
 	if err != nil {
 		return nil, err
+	}
+	if opts.check {
+		if opts.replace {
+			return nil, ferry.Errorf("Give --check or --replace, not both.")
+		}
+		return runCheckDeployKey(ctx, env, cfg, key)
+	}
+	var vault *onepassword.Client
+	if key.OnePasswordItem != "" {
+		if vault, err = vaultClient(env, cfg); err != nil {
+			return nil, err
+		}
 	}
 	repo, err := connectGitHub(env, key.Repository)
 	if err != nil {
@@ -94,18 +215,46 @@ func runDeployKey(ctx context.Context, env Env, cfg *config.Config, opts *option
 		}
 	}
 
-	pair, err := sshkey.Ed25519(env.Random)
-	if err != nil {
-		return nil, err
+	var pair sshkey.Pair
+	var lines []string
+	if vault == nil {
+		if pair, err = sshkey.Ed25519(env.Random); err != nil {
+			return nil, err
+		}
+	} else {
+		var made bool
+		pair, made, err = itemKey(vault, key)
+		if made {
+			lines = append(lines, fmt.Sprintf("1Password generated a key as '%s' in the %s vault.", key.OnePasswordItem, vault.Vault))
+		}
+		if err != nil {
+			return lines, err
+		}
 	}
-	if err := repo.AddDeployKey(ctx, key.Title, pair.Public, !key.Write); err != nil {
-		return nil, err
+
+	// An item's key may be on the repository already, which GitHub would refuse to add again.
+	registered := false
+	for _, k := range all {
+		if !sshkey.SamePublic(k.Key, pair.Public) {
+			continue
+		}
+		if k.Title != key.Title {
+			return lines, ferry.Errorf("Nothing was changed on GitHub: the key in '%s' is already the deploy key %q on %s. Delete that one, or set \"title\" to it.", key.OnePasswordItem, k.Title, key.Repository)
+		}
+		if k.ReadOnly == key.Write {
+			return lines, ferry.Errorf("Nothing was changed on GitHub: the key in '%s' is already a deploy key there, but %s. Delete it on GitHub, then run this with --replace.", key.OnePasswordItem, accessName(!k.ReadOnly))
+		}
+		registered = true
+		old = slices.DeleteFunc(old, func(o github.DeployKey) bool { return o.ID == k.ID })
 	}
-	access := "read only"
-	if key.Write {
-		access = "read and write"
+	if registered {
+		lines = append(lines, fmt.Sprintf("The key in '%s' is already the deploy key %q on %s (%s).", key.OnePasswordItem, key.Title, key.Repository, accessName(key.Write)))
+	} else {
+		if err := repo.AddDeployKey(ctx, key.Title, pair.Public, !key.Write); err != nil {
+			return lines, err
+		}
+		lines = append(lines, fmt.Sprintf("Added the deploy key %q to %s (%s).", key.Title, key.Repository, accessName(key.Write)))
 	}
-	lines := []string{fmt.Sprintf("Added the deploy key %q to %s (%s).", key.Title, key.Repository, access)}
 
 	// The new key is not deleted if this fails: a request that got no answer may still have
 	// set the secret.
@@ -121,8 +270,11 @@ func runDeployKey(ctx context.Context, env Env, cfg *config.Config, opts *option
 	}
 	if len(old) > 0 {
 		lines = append(lines, fmt.Sprintf("Deleted %d older deploy key(s) with that title.", len(old)))
-	} else if secretSet {
+	} else if secretSet && !registered {
 		lines = append(lines, "No older deploy key had that title. If the secret held a key registered under another one, delete that key on GitHub.")
+	}
+	if vault != nil {
+		return append(lines, fmt.Sprintf("The 1Password item '%s' is the copy of the private key. To change the key, change the item (or name another) and run this with --replace.", key.OnePasswordItem)), nil
 	}
 	return append(lines, "The only copy of the private key is that secret, which GitHub does not show again. To replace it, run this with --replace."), nil
 }

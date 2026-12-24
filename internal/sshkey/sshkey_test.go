@@ -59,3 +59,17 @@ func TestOpenSSHLoadsTheKey(t *testing.T) {
 		t.Errorf("ssh-keygen read a different public key")
 	}
 }
+
+func TestFromPrivateKeepsTheKeyAndSamePublicIgnoresComments(t *testing.T) {
+	pair, err := Ed25519(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := FromPrivate(strings.ReplaceAll(pair.Private, "\n", "\r\n"))
+	if err != nil || again.Public != pair.Public || strings.Contains(again.Private, "\r") {
+		t.Fatalf("FromPrivate: %v", err)
+	}
+	if !SamePublic(pair.Public+" a comment", again.Public) || SamePublic("nonsense", "nonsense") {
+		t.Error("SamePublic")
+	}
+}

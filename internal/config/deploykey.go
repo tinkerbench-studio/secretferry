@@ -23,6 +23,11 @@ type DeployKey struct {
 	Title string `json:"title"`
 	// Write lets the key push. Without it the key can only read.
 	Write bool `json:"write"`
+	// OnePasswordItem, if set, is the title of the SSH Key item in onePassword.vault whose
+	// key is used. Without it a key is made for this run and no copy is kept.
+	OnePasswordItem string `json:"onePasswordItem"`
+	// CreateItem has 1Password generate the key as a new item of that title when there is none.
+	CreateItem bool `json:"createItem"`
 }
 
 // DefaultTitle is the deploy key's title when the configuration gives none. It says where
@@ -48,6 +53,7 @@ func (c *Config) validateDeployKeys() error {
 	// A copy, so filling in a default title leaves Raw as the file was written.
 	keys := append([]DeployKey(nil), c.DeployKeys...)
 	names, titles, secrets := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	items := map[string]bool{}
 	for i := range keys {
 		k := &keys[i]
 		if !kindRe.MatchString(k.Name) {
@@ -71,6 +77,23 @@ func (c *Config) validateDeployKeys() error {
 		}
 		if hasControl(k.Title) {
 			return ferry.Errorf("deploy key %q: title must be one line", k.Name)
+		}
+		if k.CreateItem && k.OnePasswordItem == "" {
+			return ferry.Errorf("deploy key %q: createItem needs onePasswordItem", k.Name)
+		}
+		if k.OnePasswordItem != "" {
+			if c.OnePassword.Vault == "" {
+				return ferry.Errorf("deploy key %q: onePasswordItem needs onePassword.vault", k.Name)
+			}
+			// op would read a leading hyphen as an option.
+			if hasControl(k.OnePasswordItem) || strings.HasPrefix(k.OnePasswordItem, "-") {
+				return ferry.Errorf("deploy key %q: onePasswordItem must be one line that does not start with a hyphen", k.Name)
+			}
+			// GitHub refuses one public key as two deploy keys.
+			if items[k.OnePasswordItem] {
+				return ferry.Errorf("two deploy keys use the 1Password item %q; give each its own", k.OnePasswordItem)
+			}
+			items[k.OnePasswordItem] = true
 		}
 		// Replacing one deploy key must never delete another's, or overwrite its secret.
 		repository := strings.ToLower(k.Repository)
