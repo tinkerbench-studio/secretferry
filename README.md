@@ -335,7 +335,8 @@ read-back, and `--confirm` to replace. GitHub, like Cloudflare, never shows a st
       "kind": "packages-token",
       "name": "acme-packages-token",
       "target": { "type": "github", "repository": "acme/widgets", "store": "dependabot", "secret": "PACKAGES_TOKEN" },
-      "value": { "rule": "printable" }
+      "value": { "rule": "printable" },
+      "createUrl": "https://github.com/settings/tokens/new?scopes=read:packages&description=acme-packages-token"
     },
     {
       "kind": "release-token",
@@ -539,6 +540,30 @@ the `secrets[].target` fields under [GitHub targets](#github-targets).
 | `secrets[].generate` | `base64-32`, `base64url-32` or `p256-jwk`: how `provision` makes the key. Leave out for a key someone else issues. `add-secret --generate` |
 | `secrets[].defaults` | The values `provision` uses for a placeholder when `--param` gives none; one secret per combination. `add-secret --default <placeholder>=<value>`, once for each |
 | `secrets[].rotateWarning` | What replacing this secret loses, shown when `rotate` is not confirmed. `add-secret --rotate-warning` |
+| `secrets[].createUrl` | The web page where a person makes the value, [opened before the prompt](#the-page-a-value-is-made-on). Any target. By hand. |
+
+### The page a value is made on
+
+Some values only a person can make, on a web page: no API creates a classic GitHub token. Give the
+entry a `createUrl`, whatever its target, and when `set` or `rotate` is about to ask for the value
+at a terminal it prints the address and tries to open it in your browser. A classic token page can
+be pre-filled with its scopes and name:
+
+```json
+"createUrl": "https://github.com/settings/tokens/new?scopes=read:packages&description=acme-packages-token"
+```
+
+```text
+Make the value here: https://github.com/settings/tokens/new?scopes=read:packages&description=acme-packages-token
+Value for acme-packages-token (typed characters are not shown):
+```
+
+No browser is opened when the value comes from standard input or 1Password, when `provision` makes
+or reuses it, or when the entry has no `createUrl`. If no browser opens (on Linux and other Unix
+systems that needs `DISPLAY` or `WAYLAND_DISPLAY`), open the printed address yourself; the run goes
+on. The address must be `https` with a host, no user name or password, and no spaces. It is printed
+and saved in the file, so put nothing secret in it. There is no `config` command for it: add it to
+the JSON by hand.
 
 ### Naming conventions
 

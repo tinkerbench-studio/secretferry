@@ -37,6 +37,9 @@ var (
 // targetNote is what every command that writes a secret says about targets.
 const targetNote = "A secret with a \"target\" in the configuration goes to GitHub instead, as an Actions environment secret or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Environments or Dependabot secrets, read and write."
 
+// createNote is what set and rotate say about a secret's createUrl.
+const createNote = "A secret with a \"createUrl\" in the configuration has that address printed and opened in the browser before the value is asked for at a terminal."
+
 // readTargetNote is the token a command that only reads GitHub targets needs.
 const readTargetNote = "That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Environments or Dependabot secrets (read is enough)."
 
@@ -60,6 +63,7 @@ var commandDocs = []commandDoc{
 		notes: []string{
 			"The value is never an argument, so it is not in a process list or a shell history. A secret that is already set is refused: use rotate to replace it.",
 			"Neither Cloudflare nor GitHub shows a stored value again, so make your copy before it is set (secretferry provision and --auto-generate do that for you).",
+			createNote,
 			targetNote,
 		},
 		examples: []string{
@@ -82,6 +86,7 @@ var commandDocs = []commandDoc{
 		},
 		notes: []string{
 			"Rotating overwrites the stored value in place. What depended on the old value stays unreadable unless the old value was kept somewhere else. The configuration's rotateWarning says what that is for each secret.",
+			createNote,
 			targetNote,
 		},
 		examples: []string{

@@ -169,5 +169,8 @@ func renderSecret(s Secret) string {
 	if s.RotateWarning != "" {
 		fields = append(fields, "      "+jstr("rotateWarning")+": "+jstr(s.RotateWarning))
 	}
+	if s.CreateURL != "" {
+		fields = append(fields, "      "+jstr("createUrl")+": "+jstr(s.CreateURL))
+	}
 	return "    {\n" + strings.Join(fields, ",\n") + "\n    }"
 }
