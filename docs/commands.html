@@ -225,7 +225,7 @@ Options:
 It makes an ed25519 key pair in memory, adds the public half to the repository
 as a deploy key and sets the private half as a secret of a GitHub Actions
 environment, which must already exist. The private key is never an argument, a
-file or printed, and no other copy is made.
+file or printed. Unless it is kept in 1Password (below), no other copy is made.
 
 With --source 1password, --auto-generate, or a onePasswordItem in the
 configuration, it uses the key of a 1Password SSH Key item instead, which is
