@@ -279,7 +279,8 @@ What the configuration checks when it loads, whichever command you run (and so w
 refuses to write): a `generate` form that
 fails its own `value.rule` (so `provision` could never succeed), two secrets whose templates
 produce the same name (so one would never be the one that checks the value), a `source` of
-`1password` with no vault, and any field it does not recognise.
+`1password` with no vault, a [`createUrl`](#the-page-a-value-is-made-on) that is not an `https`
+address with a host, no user name or password and no spaces, and any field it does not recognise.
 
 ### An ES256 key: `p256-jwk`
 
