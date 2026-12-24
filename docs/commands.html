@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Commands · secretferry</title>
-<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store, GitHub Actions and Dependabot without the value ever being an argument or a log line.">
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,39 +12,34 @@
 <a class="skip" href="#content">Skip to content</a>
 <header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
 <div class="layout">
-<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html" aria-current="page">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="dependabot-secrets.html">Dependabot secrets</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html" aria-current="page">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
 <main id="content">
 <h1>Commands</h1>
 <p class="lead">This is the text each command prints for <code>--help</code>. Help needs no configuration,
 token, network or 1Password.</p>
-<p class="jump"><a href="#set"><code>set</code></a> <a href="#rotate"><code>rotate</code></a> <a href="#provision"><code>provision</code></a> <a href="#list"><code>list</code></a> <a href="#check"><code>check</code></a> <a href="#deploy-key"><code>deploy-key</code></a> <a href="#dependabot-secret"><code>dependabot-secret</code></a> <a href="#config-init"><code>config init</code></a> <a href="#config-add-secret"><code>config add-secret</code></a> <a href="#config-validate"><code>config validate</code></a> <a href="#upgrade"><code>upgrade</code></a> <a href="#version"><code>version</code></a></p>
+<p class="jump"><a href="#set"><code>set</code></a> <a href="#rotate"><code>rotate</code></a> <a href="#provision"><code>provision</code></a> <a href="#list"><code>list</code></a> <a href="#check"><code>check</code></a> <a href="#deploy-key"><code>deploy-key</code></a> <a href="#config-init"><code>config init</code></a> <a href="#config-add-secret"><code>config add-secret</code></a> <a href="#config-validate"><code>config validate</code></a> <a href="#upgrade"><code>upgrade</code></a> <a href="#version"><code>version</code></a></p>
 <h2 id="overview"><a href="#overview">secretferry</a></h2>
 <div class="code"><pre><code>secretferry moves a secret from where it is kept (1Password) to where it is used
 (Cloudflare Secrets Store), without the value ever being an argument, a log line or
-an error message. It also makes SSH deploy keys for GitHub Actions, and sets
-Dependabot secrets.
+an error message. It also makes SSH deploy keys for GitHub Actions.
 
 Usage:
   secretferry &lt;command&gt; [options]
 
 Commands:
-  set               Set a new secret in Cloudflare Secrets Store.
-  rotate            Replace a secret's value for good.
-  list              List the secrets in the store: names only, sorted.
-  check             Find secrets in the store that no name template in the
-                    configuration produces.
-  provision         Make keys, back each up in 1Password, check the copy reads
-                    back, then set it.
-  deploy-key        Make an SSH deploy key and put its private half in an
-                    Actions secret.
-  dependabot-secret Set a repository's Dependabot secret to a value you were
-                    given.
-  config            Create and check secretferry.json: init, add-secret,
-                    validate.
-  upgrade           Upgrade to the latest release, after asking.
-  version           Print the version.
-  help              Show this help, or a command's: secretferry help
-                    &lt;command&gt;.
+  set        Set a new secret in Cloudflare Secrets Store.
+  rotate     Replace a secret's value for good.
+  list       List the secrets in the store: names only, sorted.
+  check      Find secrets in the store that no name template in the
+             configuration produces.
+  provision  Make keys, back each up in 1Password, check the copy reads back,
+             then set it.
+  deploy-key Make an SSH deploy key and put its private half in an Actions
+             secret.
+  config     Create and check secretferry.json: init, add-secret, validate.
+  upgrade    Upgrade to the latest release, after asking.
+  version    Print the version.
+  help       Show this help, or a command's: secretferry help &lt;command&gt;.
 
 Run `secretferry &lt;command&gt; --help` for a command's options and examples.
 
@@ -58,8 +53,7 @@ Environment:
                           not set and wrangler is on your PATH, 'wrangler auth token' is used.
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
   GH_TOKEN                For deploy-key: a token with admin access to the repository.
-                          For dependabot-secret: one that may write its Dependabot
-                          secrets. GITHUB_TOKEN is used next, then 'gh auth token'.
+                          GITHUB_TOKEN is used next, then 'gh auth token'.
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 
@@ -231,8 +225,7 @@ Options:
 It makes an ed25519 key pair in memory, adds the public half to the repository
 as a deploy key and sets the private half as a secret of a GitHub Actions
 environment, which must already exist. The private key is never an argument, a
-file or printed. Unless it is kept in 1Password (below), no other copy is
-made.
+file or printed. Unless it is kept in 1Password (below), no other copy is made.
 
 With --source 1password, --auto-generate, or a onePasswordItem in the
 configuration, it uses the key of a 1Password SSH Key item instead, which is
@@ -251,46 +244,7 @@ Examples:
   secretferry deploy-key --key release
   secretferry deploy-key --key release --replace
   secretferry deploy-key --key release --source 1password --auto-generate
-  secretferry deploy-key --key release --check</code></pre></div><h2 id="dependabot-secret"><a href="#dependabot-secret">dependabot-secret</a></h2><div class="code"><pre><code>Set a repository's Dependabot secret to a value you were given.
-
-Usage:
-  secretferry dependabot-secret --key &lt;name&gt; [--source &lt;source&gt;] [--replace]
-
-Options:
-  --config &lt;file&gt;    Use this configuration file instead of the nearest
-                     secretferry.json (looked for in the working directory,
-                     then each parent).
-  --key &lt;name&gt;       Which of the configuration's dependabotSecrets to set.
-  --source &lt;source&gt;  Where to read the value from: prompt (the default: typed
-                     or pasted at a prompt that shows nothing, or standard
-                     input when there is no terminal), stdin (standard input
-                     to the end, even at a terminal) or 1password (the item
-                     the configuration names). The configuration's "source"
-                     sets a different default.
-  --replace          Set the secret although it is already there.
-  --help             Show this help.
-
-For a value someone else made, such as a token: it is never generated. A value
-from the prompt or standard input is saved as a new 1Password item and read
-back before GitHub is written to; with --source 1password it is read from that
-item. The item's title is onePasswordItem, else onePassword.itemTitle with
-owner/repository/dependabot/name for {name}. An item that is already there is
-never overwritten.
-
-For an entry with scopes, when it is about to prompt at a terminal it shows
-the GitHub page that makes a classic token with them, and tries to open it in
-your browser.
-
-Without --replace a secret that is already set is left as it is. Repository
-secrets only, not organisation secrets. Needs onePassword.vault, the 1Password
-CLI (op) signed in, and GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in:
-a classic token's repo scope, or a fine-grained token's repository permission
-Dependabot secrets, read and write.
-
-Examples:
-  secretferry dependabot-secret --key packages
-  secretferry dependabot-secret --key packages &lt; token.txt
-  secretferry dependabot-secret --key packages --source 1password --replace</code></pre></div><h2 id="config-init"><a href="#config-init">config init</a></h2><div class="code"><pre><code>Write a secretferry.json with no secrets in it.
+  secretferry deploy-key --key release --check</code></pre></div><h2 id="config-init"><a href="#config-init">config init</a></h2><div class="code"><pre><code>Write a secretferry.json with no secrets in it.
 
 Usage:
   secretferry config init [--account &lt;id&gt;] [--vault &lt;name&gt;]

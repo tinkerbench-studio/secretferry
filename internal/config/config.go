@@ -53,15 +53,13 @@ var (
 
 // File is secretferry.json as written.
 type File struct {
-	// Source is where set, rotate and dependabot-secret read a value from when --source is not given:
+	// Source is where set and rotate read a value from when --source is not given:
 	// prompt (the default), stdin or 1password.
 	Source      string      `json:"source"`
 	Cloudflare  Cloudflare  `json:"cloudflare"`
 	OnePassword OnePassword `json:"onePassword"`
 	Secrets     []Secret    `json:"secrets"`
 	DeployKeys  []DeployKey `json:"deployKeys"`
-	// DependabotSecrets are what dependabot-secret sets.
-	DependabotSecrets []DependabotSecret `json:"dependabotSecrets"`
 }
 
 // Cloudflare is where secrets are written.
@@ -237,9 +235,6 @@ func (c *Config) validate() error {
 		c.Kinds = append(c.Kinds, &Kind{Secret: s, Template: template, Rule: rule})
 	}
 	if err := c.validateDeployKeys(); err != nil {
-		return err
-	}
-	if err := c.validateDependabotSecrets(); err != nil {
 		return err
 	}
 	return c.checkDistinct()

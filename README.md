@@ -6,13 +6,12 @@ argument, a log line or an error message.
 **Documentation: <https://tinkerbench-studio.github.io/secretferry/>**
 
 Today that means **1Password → Cloudflare Secrets Store**, and new SSH deploy keys into
-**GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)), and a token you were
-given into a repository's **Dependabot secrets** ([`dependabot-secret`](#dependabot-secrets)). The tool is built around two plain
+**GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)). The tool is built around two plain
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
 
 - a **source** is where a value is read from or backed up to (1Password, standard input, a prompt);
-- a **target** is where a value is written (Cloudflare Secrets Store, for a deploy key a GitHub
-  Actions environment secret, or a repository's Dependabot secret).
+- a **target** is where a value is written (Cloudflare Secrets Store, or for a deploy key a GitHub
+  Actions environment secret).
 
 It is one static binary with no runtime. Each project describes its own account, vault and
 naming convention in a `secretferry.json`; nothing project-specific is in the tool.
@@ -69,7 +68,7 @@ program is left as it was. On Windows the old program may be left beside the new
 `secretferry.exe.old`, which you can delete and the next upgrade removes. It needs a terminal to ask in, and a release build: a `go install` or
 local build says `dev` and is not upgraded.
 
-`set`, `rotate`, `list`, `check`, `provision`, `deploy-key`, `dependabot-secret` and `version` make the same check by
+`set`, `rotate`, `list`, `check`, `provision`, `deploy-key` and `version` make the same check by
 themselves after they succeed, at most once a day, and ask the same question. They do so only when
 standard input, output and error are all a terminal, so scripts and CI are not affected, and say
 nothing if the latest release cannot be found out. They make no check either when the time of the
@@ -102,7 +101,7 @@ You also need:
   `wrangler login`, secretferry will borrow that login when no token is set; wrangler is never
   required, and that login may lack the permission;
 - the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`, or `op.exe` under WSL),
-  signed in, for `provision`, `dependabot-secret`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
+  signed in, for `provision`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
 
 ## Getting help
 
@@ -434,67 +433,6 @@ This handling of SSH Key items has been tested against a fake `op`, **not a real
 There is no `config` command for these: edit the JSON and run `secretferry config validate`.
 `set`, `rotate` and `provision` write to Cloudflare only.
 
-## Dependabot secrets
-
-Dependabot has secrets of its own, such as the `read:packages` token it needs for private packages.
-One command sets a repository's:
-
-```sh
-secretferry dependabot-secret --key packages
-```
-
-with this in `secretferry.json`:
-
-```json
-{
-  "onePassword": { "vault": "Acme" },
-  "dependabotSecrets": [
-    {
-      "name": "packages",
-      "repository": "acme/widgets",
-      "secret": "PACKAGES_TOKEN",
-      "scopes": ["read:packages"]
-    }
-  ]
-}
-```
-
-The value is someone else's, so it is never generated. It is read from the `--source` (a hidden
-prompt, standard input or 1Password; the configuration's `source` sets the default). From the prompt
-or standard input it is saved as a new 1Password item and **read back before GitHub is written to**;
-if that fails, nothing is written to GitHub. It is encrypted to the repository's Dependabot public
-key before it is sent. A secret that is already set is left as it is unless you give `--replace`.
-Repository secrets only: organisation secrets are not handled. It needs a release later than v0.4.0.
-
-No GitHub API makes a classic token, so you make it and paste it in. For an entry with `scopes`, when
-the command is about to prompt at a terminal it prints
-`https://github.com/settings/tokens/new?scopes=read:packages&description=packages` (the entry's
-scopes and `name`) and tries to open it in your browser. If the browser does not open, the run goes
-on. No browser is opened when the value comes from standard input or 1Password, or when the entry has
-no scopes.
-
-The item's title is `onePasswordItem`, else `onePassword.itemTitle` with
-`owner/repository/dependabot/name` for `{name}`: `secretferry - acme/widgets/dependabot/packages`.
-**An item that is already there is never overwritten**: a run that would ask for a value stops first.
-To set the secret to what the item holds, add `--source 1password`. For a new token, rename or
-archive the item and run with `--replace`, or change the item's value in 1Password and run with
-`--source 1password --replace`. Entries of several repositories can name one item: set the first from
-the prompt and the others with `--source 1password`.
-
-The token that writes comes from `GH_TOKEN`, `GITHUB_TOKEN` or the `gh` CLI's login: a classic
-token's `repo` scope, or for a fine-grained token the repository permission *Dependabot secrets*,
-read and write.
-
-| Field | Meaning |
-| --- | --- |
-| `dependabotSecrets[].name` | The short name `--key` takes. |
-| `dependabotSecrets[].repository` | `owner/name`: the repository. |
-| `dependabotSecrets[].secret` | The Dependabot secret's name: upper-case letters, digits and underscores, not starting with a digit or `GITHUB_`. |
-| `dependabotSecrets[].onePasswordItem` | The title of the value's item, if not the one `onePassword.itemTitle` gives. |
-| `dependabotSecrets[].scopes` | Classic-token scopes, such as `read:packages`, when the value is a classic token. |
-
-There is no `config` command for these: edit the JSON and run `secretferry config validate`.
-
 ## Why the value is never an argument
 
 Cloudflare never returns a stored value, to anyone, so **the only copy of a key is the one made
@@ -509,8 +447,6 @@ so there is no option for it:
 - an error from the Cloudflare API is shown with the value replaced by `[redacted]`, whether the
   API echoes it as typed or JSON-escaped;
 - the value is passed to `op` on standard input, never as an argument;
-- a Dependabot secret's value is sent to GitHub only encrypted, and is replaced by `[redacted]` in an
-  error GitHub answers to that write;
 - `list` and `check` print names, never values (there are none to show).
 
 `rotate` replaces a value that cannot be read back, so it needs `--confirm <name>` and says what
@@ -522,16 +458,15 @@ secretferry looks for `secretferry.json` in the working directory and then each 
 `--config <file>` to any command. Unknown fields are an error. The last column shows the
 `config add-secret` flag that sets a field; `config init` sets `--account` and `--vault`. An empty
 `secrets` list is valid, but `set`, `rotate`, `check` and `provision` need at least one
-secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github-deploy-keys),
-and the `dependabotSecrets` fields under [Dependabot secrets](#dependabot-secrets).
+secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github-deploy-keys).
 
 | Field | Meaning |
 | --- | --- |
-| `source` | Where `set`, `rotate` and `dependabot-secret` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`, and also makes `deploy-key` [use the key in 1Password](#keeping-the-key-in-1password); `prompt` and `stdin` do not apply to it. |
+| `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`, and also makes `deploy-key` [use the key in 1Password](#keeping-the-key-in-1password); `prompt` and `stdin` do not apply to it. |
 | `cloudflare.accountId` | The 32-character account id. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
 | `cloudflare.scopes` | Which services may bind a new secret. Default `["workers"]`. |
-| `onePassword.vault` | The vault that holds backups. Needed by `provision`, `dependabot-secret`, the `1password` source and deploy keys kept in 1Password. |
-| `onePassword.itemTitle` | The title of a secret's, a deploy key's or a Dependabot secret's item; `{name}` is the secret's name, `owner/repository/name` for a deploy key, or `owner/repository/dependabot/name` for a Dependabot secret. Default `secretferry - {name}`. |
+| `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and deploy keys kept in 1Password. |
+| `onePassword.itemTitle` | The title of a secret's or a deploy key's item; `{name}` is the secret's name, or `owner/repository/name` for a deploy key. Default `secretferry - {name}`. |
 | `secrets[].kind` | The short name `--secret` takes. `add-secret --kind` |
 | `secrets[].name` | A name template such as `acme-{env}-signing-key`. `add-secret --template` |
 | `secrets[].params` | A regular expression for each `{placeholder}`, which a value must match in full. `add-secret --pattern <placeholder>=<regex>`, once for each |

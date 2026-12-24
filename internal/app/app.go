@@ -18,7 +18,6 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/tinkerbench-studio/secretferry/internal/browser"
 	"github.com/tinkerbench-studio/secretferry/internal/config"
 	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 	"github.com/tinkerbench-studio/secretferry/internal/prompt"
@@ -53,8 +52,6 @@ type Env struct {
 	GitHubURL string
 	// ReadValue reads a value at the prompt or from standard input; nil uses the terminal.
 	ReadValue func(promptText string) (string, error)
-	// OpenBrowser opens an address in the person's browser; nil means it is not tried.
-	OpenBrowser func(address string) error
 	// Random is where generated values come from; nil means crypto/rand.
 	Random  io.Reader
 	Version string
@@ -77,7 +74,6 @@ func DefaultEnv(version string) Env {
 		OP:              onepassword.ExecRunner(),
 		WranglerToken:   cloudflare.WranglerAuthToken,
 		GHToken:         github.CLIAuthToken,
-		OpenBrowser:     browser.Open,
 		Version:         version,
 		Update: &update.Client{
 			BaseURL:    update.Releases,
@@ -169,7 +165,7 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 	allowed, ok := commandFlags[command]
 	if !ok {
 		// The word is not quoted: it may be the value itself.
-		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, list, check, provision, deploy-key, dependabot-secret, config, upgrade and version. Run `secretferry --help` for what each does. %s", valueHint)
+		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, list, check, provision, deploy-key, config, upgrade and version. Run `secretferry --help` for what each does. %s", valueHint)
 	}
 	opts, err := parseOptions(command, rest, allowed)
 	if errors.Is(err, errHelp) {
@@ -183,7 +179,7 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if command != "list" && command != "deploy-key" && command != "dependabot-secret" {
+	if command != "list" && command != "deploy-key" {
 		if err := requireSecrets(cfg); err != nil {
 			return nil, err
 		}
@@ -200,8 +196,6 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 		return runCheck(ctx, env, cfg)
 	case "deploy-key":
 		return runDeployKey(ctx, env, cfg, opts)
-	case "dependabot-secret":
-		return runDependabotSecret(ctx, env, cfg, opts)
 	default:
 		return runProvision(ctx, env, cfg, opts)
 	}
@@ -265,10 +259,6 @@ func readValue(env Env, promptText string) (string, error) {
 		return env.ReadValue(promptText)
 	}
 	return prompt.ReadValue(promptText, env.Stdin, env.Stderr)
-}
-
-func readStdin(env Env) (string, error) {
-	return prompt.ReadStdin(env.Stdin, env.Stderr)
 }
 
 // oneName resolves --name or --secret to exactly one name.
@@ -336,7 +326,7 @@ func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name 
 		}
 		return blankIsAbsent(password)
 	case config.SourceStdin:
-		raw, err := readStdin(env)
+		raw, err := prompt.ReadStdin(env.Stdin, env.Stderr)
 		if err != nil {
 			return "", nil, err
 		}
@@ -642,7 +632,7 @@ type options struct {
 	// set
 	autoGenerate bool
 
-	// deploy-key and dependabot-secret
+	// deploy-key
 	key     string
 	replace bool
 	check   bool
@@ -665,8 +655,7 @@ var commandFlags = map[string][]string{
 	"check":     {"config"},
 	"provision": {"config", "name", "secret", "param"},
 
-	"deploy-key":        {"config", "key", "source", "auto-generate", "replace", "check"},
-	"dependabot-secret": {"config", "key", "source", "replace"},
+	"deploy-key": {"config", "key", "source", "auto-generate", "replace", "check"},
 
 	"config validate": {"config"},
 	"config init":     {"config", "account", "vault"},

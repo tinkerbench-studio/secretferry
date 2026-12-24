@@ -108,29 +108,12 @@ func runValidate(env Env, opts *options) ([]string, error) {
 		}
 	}
 
-	if len(cfg.DependabotSecrets) > 0 {
-		lines = append(lines, "Dependabot secrets:")
-	}
-	for _, s := range cfg.DependabotSecrets {
-		lines = append(lines,
-			"  "+s.Name,
-			"    repository: "+s.Repository,
-			"    secret:     "+s.Secret,
-		)
-		if len(s.Scopes) > 0 {
-			lines = append(lines, "    scopes:     "+strings.Join(s.Scopes, ", "))
-		}
-		if cfg.OnePassword.Vault != "" {
-			lines = append(lines, "    1Password:  "+cfg.DependabotItemTitle(s))
-		}
-	}
-
 	// Things that are not wrong in the file but will stop a command that needs them.
 	if cfg.Cloudflare.AccountID == "" && strings.TrimSpace(env.Getenv("CLOUDFLARE_ACCOUNT_ID")) == "" {
 		lines = append(lines, "Note: no Cloudflare account; set cloudflare.accountId or CLOUDFLARE_ACCOUNT_ID before set, rotate, list, check or provision.")
 	}
 	if cfg.OnePassword.Vault == "" {
-		lines = append(lines, "Note: no 1Password vault; provision, dependabot-secret and --source 1password need onePassword.vault.")
+		lines = append(lines, "Note: no 1Password vault; provision and --source 1password need onePassword.vault.")
 	}
 	return lines, nil
 }
@@ -179,7 +162,7 @@ func runInit(env Env, opts *options) ([]string, error) {
 		lines = append(lines, "Add cloudflare.accountId (or set CLOUDFLARE_ACCOUNT_ID) before using it.")
 	}
 	if opts.vault == "" {
-		lines = append(lines, "Add onePassword.vault to use provision, dependabot-secret or --source 1password.")
+		lines = append(lines, "Add onePassword.vault to use provision or --source 1password.")
 	}
 	return append(lines, "Next, add a secret: run `secretferry config add-secret` with no arguments for a guided setup, or give --kind, --template and a --pattern for each placeholder."), nil
 }

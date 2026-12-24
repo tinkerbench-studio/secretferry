@@ -147,27 +147,6 @@ var commandDocs = []commandDoc{
 		},
 	},
 	{
-		name:    "dependabot-secret",
-		summary: "Set a repository's Dependabot secret to a value you were given.",
-		usage:   []string{"secretferry dependabot-secret --key <name> [--source <source>] [--replace]"},
-		flags: []flagDoc{
-			docConfig,
-			{"key", "name", "Which of the configuration's dependabotSecrets to set."},
-			docSource,
-			{"replace", "", "Set the secret although it is already there."},
-		},
-		notes: []string{
-			"For a value someone else made, such as a token: it is never generated. A value from the prompt or standard input is saved as a new 1Password item and read back before GitHub is written to; with --source 1password it is read from that item. The item's title is onePasswordItem, else onePassword.itemTitle with owner/repository/dependabot/name for {name}. An item that is already there is never overwritten.",
-			"For an entry with scopes, when it is about to prompt at a terminal it shows the GitHub page that makes a classic token with them, and tries to open it in your browser.",
-			"Without --replace a secret that is already set is left as it is. Repository secrets only, not organisation secrets. Needs onePassword.vault, the 1Password CLI (op) signed in, and GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: a classic token's repo scope, or a fine-grained token's repository permission Dependabot secrets, read and write.",
-		},
-		examples: []string{
-			"secretferry dependabot-secret --key packages",
-			"secretferry dependabot-secret --key packages < token.txt",
-			"secretferry dependabot-secret --key packages --source 1password --replace",
-		},
-	},
-	{
 		name:    "config init",
 		summary: "Write a secretferry.json with no secrets in it.",
 		usage:   []string{"secretferry config init [--account <id>] [--vault <name>]"},
@@ -340,11 +319,10 @@ func overview() string {
 	var b strings.Builder
 	b.WriteString("secretferry moves a secret from where it is kept (1Password) to where it is used\n")
 	b.WriteString("(Cloudflare Secrets Store), without the value ever being an argument, a log line or\n")
-	b.WriteString("an error message. It also makes SSH deploy keys for GitHub Actions, and sets\n")
-	b.WriteString("Dependabot secrets.\n\n")
+	b.WriteString("an error message. It also makes SSH deploy keys for GitHub Actions.\n\n")
 	b.WriteString("Usage:\n  secretferry <command> [options]\n\nCommands:\n")
 	rows := [][2]string{}
-	for _, name := range []string{"set", "rotate", "list", "check", "provision", "deploy-key", "dependabot-secret"} {
+	for _, name := range []string{"set", "rotate", "list", "check", "provision", "deploy-key"} {
 		d, _ := docFor(name)
 		rows = append(rows, [2]string{name, d.summary})
 	}
@@ -356,7 +334,7 @@ func overview() string {
 		[2]string{"version", version.summary},
 		[2]string{"help", "Show this help, or a command's: secretferry help <command>."},
 	)
-	const nameWidth = 17
+	const nameWidth = 10
 	for _, row := range rows {
 		lines := wrap(row[1], helpWidth-nameWidth-3)
 		fmt.Fprintf(&b, "  %-*s %s\n", nameWidth, row[0], lines[0])
@@ -376,8 +354,7 @@ Environment:
                           not set and wrangler is on your PATH, 'wrangler auth token' is used.
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
   GH_TOKEN                For deploy-key: a token with admin access to the repository.
-                          For dependabot-secret: one that may write its Dependabot
-                          secrets. GITHUB_TOKEN is used next, then 'gh auth token'.
+                          GITHUB_TOKEN is used next, then 'gh auth token'.
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 
