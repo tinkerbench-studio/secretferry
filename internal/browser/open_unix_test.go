@@ -18,7 +18,7 @@ import (
 func TestOpenKeepsCredentialsAndTerminalSignalsFromTheHandler(t *testing.T) {
 	const address = "https://example.com/new"
 	t.Setenv("DISPLAY", ":0")
-	for _, name := range []string{"CLOUDFLARE_API_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "OP_SESSION_example"} {
+	for _, name := range []string{"CLOUDFLARE_API_TOKEN", "CF_API_TOKEN", "CF_API_KEY", "CLOUDFLARE_API_KEY", "GH_TOKEN", "GITHUB_TOKEN", "OP_SESSION_example"} {
 		t.Setenv(name, "not-a-real-token")
 	}
 	program, _, err := command(runtime.GOOS, os.Getenv, address)
