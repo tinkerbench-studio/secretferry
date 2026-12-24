@@ -148,3 +148,31 @@ func TestTheDestinationLinesEscapeWhatATerminalWouldActOn(t *testing.T) {
 		t.Errorf("stderr %q", out)
 	}
 }
+
+// A name comes from the file's template, so it can hold what a terminal acts on. With --secret the
+// person never types it, and it is printed just before the value is read.
+func TestANameWithControlCharactersIsEscapedBeforeTheValueIsRead(t *testing.T) {
+	const name = "acme-packages-token\r\x1b[2K\u202e"
+	odd := strings.Replace(githubOnly, `"name": "acme-packages-token"`, `"name": "acme-packages-token\r\u001b[2K\u202e"`, 1)
+	for _, command := range []string{"set", "rotate"} {
+		t.Run(command, func(t *testing.T) {
+			h, g := targetHarness(t, odd)
+			h.answer = ghValue
+			args := []string{command, "--secret", "packages-token"}
+			if command == "rotate" {
+				g.Dependabot[depSecret] = "old"
+				args = append(args, "--confirm", name)
+			}
+			h.ok(args...)
+			before := h.stderr.String() + h.lastPrompt
+			if strings.ContainsAny(before, "\r\x1b\u202e") {
+				t.Errorf("unescaped before the value was read: %q", before)
+			}
+			for what, text := range map[string]string{"destination": h.stderr.String(), "prompt": h.lastPrompt} {
+				if !strings.Contains(text, printable(name)) {
+					t.Errorf("the %s does not name the secret: %q", what, text)
+				}
+			}
+		})
+	}
+}

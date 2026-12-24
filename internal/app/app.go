@@ -343,7 +343,7 @@ func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name 
 			hint = "; Enter to have secretferry make one"
 		}
 		offerCreatePage(env, kind)
-		raw, err := readValue(env, fmt.Sprintf("Value for %s (typed characters are not shown%s): ", name, hint))
+		raw, err := readValue(env, fmt.Sprintf("Value for %s (typed characters are not shown%s): ", printable(name), hint))
 		if err != nil {
 			return "", nil, err
 		}
@@ -473,7 +473,7 @@ func runSet(ctx context.Context, env Env, cfg *config.Config, opts *options) ([]
 // call it before they read the value, so that a file found in a parent directory, or one that
 // names another repository, is seen while stopping still sends nothing.
 func announce(env Env, cfg *config.Config, name string, dest destination) {
-	_, _ = fmt.Fprintf(env.Stderr, "Destination of %s: %s.\nConfiguration: %s\n", name, dest.describe(), printable(cfg.Path))
+	_, _ = fmt.Fprintf(env.Stderr, "Destination of %s: %s.\nConfiguration: %s\n", printable(name), dest.describe(), printable(cfg.Path))
 }
 
 // printable is s as it is, or quoted with escapes when it holds a character that could move the
