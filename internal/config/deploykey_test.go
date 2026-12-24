@@ -56,3 +56,37 @@ func TestDeployKeysThatAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestDeployKeyItemFieldsAreCheckedAndRendered(t *testing.T) {
+	const vault = `"onePassword":{"vault":"Acme"},`
+	entry := func(name, extra string) string {
+		return `{"name":"` + name + `","repository":"o/r","environment":"e","secret":"S_` + strings.ToUpper(name) + `"` + extra + `}`
+	}
+	parse := func(top string, keys ...string) (*Config, error) {
+		return Parse([]byte(`{`+top+`"deployKeys":[`+strings.Join(keys, ",")+`]}`), "secretferry.json")
+	}
+	for name, c := range map[string]struct {
+		top  string
+		keys []string
+		want string
+	}{
+		"item without vault": {"", []string{entry("a", `,"onePasswordItem":"i"`)}, "onePassword.vault"},
+		"hyphen":             {vault, []string{entry("a", `,"onePasswordItem":"-i"`)}, "hyphen"},
+		"shared item":        {vault, []string{entry("a", `,"onePasswordItem":"i"`), entry("b", `,"onePasswordItem":"i"`)}, "give each its own"},
+	} {
+		if _, err := parse(c.top, c.keys...); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+	cfg, err := parse(vault, entry("a", `,"onePasswordItem":"i"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Parse([]byte(Render(cfg.Raw)), "secretferry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k, _ := again.DeployKey("a"); k.OnePasswordItem != "i" {
+		t.Errorf("rendered key %+v", k)
+	}
+}

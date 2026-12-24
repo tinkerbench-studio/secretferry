@@ -23,6 +23,9 @@ type DeployKey struct {
 	Title string `json:"title"`
 	// Write lets the key push. Without it the key can only read.
 	Write bool `json:"write"`
+	// OnePasswordItem is the title of this key's SSH Key item in onePassword.vault, in place
+	// of the one onePassword.itemTitle gives. A key that names its item always uses it.
+	OnePasswordItem string `json:"onePasswordItem"`
 }
 
 // DefaultTitle is the deploy key's title when the configuration gives none. It says where
@@ -48,6 +51,7 @@ func (c *Config) validateDeployKeys() error {
 	// A copy, so filling in a default title leaves Raw as the file was written.
 	keys := append([]DeployKey(nil), c.DeployKeys...)
 	names, titles, secrets := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	items := map[string]bool{}
 	for i := range keys {
 		k := &keys[i]
 		if !kindRe.MatchString(k.Name) {
@@ -72,6 +76,20 @@ func (c *Config) validateDeployKeys() error {
 		if hasControl(k.Title) {
 			return ferry.Errorf("deploy key %q: title must be one line", k.Name)
 		}
+		if k.OnePasswordItem != "" {
+			if c.OnePassword.Vault == "" {
+				return ferry.Errorf("deploy key %q: onePasswordItem needs onePassword.vault", k.Name)
+			}
+			// op would read a leading hyphen as an option.
+			if hasControl(k.OnePasswordItem) || strings.HasPrefix(k.OnePasswordItem, "-") {
+				return ferry.Errorf("deploy key %q: onePasswordItem must be one line that does not start with a hyphen", k.Name)
+			}
+			// GitHub refuses one public key as two deploy keys.
+			if items[k.OnePasswordItem] {
+				return ferry.Errorf("two deploy keys use the 1Password item %q; give each its own", k.OnePasswordItem)
+			}
+			items[k.OnePasswordItem] = true
+		}
 		// Replacing one deploy key must never delete another's, or overwrite its secret.
 		repository := strings.ToLower(k.Repository)
 		title := repository + "\n" + k.Title
@@ -87,6 +105,16 @@ func (c *Config) validateDeployKeys() error {
 	}
 	c.DeployKeys = keys
 	return nil
+}
+
+// DeployKeyItemTitle is the title of the deploy key's 1Password item: the one it names, else
+// the onePassword.itemTitle template with owner/repository/name for {name}, so that keys of
+// different repositories in one vault do not share an item.
+func (c *Config) DeployKeyItemTitle(k DeployKey) string {
+	if k.OnePasswordItem != "" {
+		return k.OnePasswordItem
+	}
+	return c.ItemTitle(k.Repository + "/" + k.Name)
 }
 
 // DeployKey returns the deploy key declared under this short name.

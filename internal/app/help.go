@@ -124,20 +124,26 @@ var commandDocs = []commandDoc{
 	{
 		name:    "deploy-key",
 		summary: "Make an SSH deploy key and put its private half in an Actions secret.",
-		usage:   []string{"secretferry deploy-key --key <name> [--replace]"},
+		usage:   []string{"secretferry deploy-key --key <name> [--source 1password] [--auto-generate]\n                       [--replace | --check]"},
 		flags: []flagDoc{
 			docConfig,
-			{"key", "name", "Which of the configuration's deployKeys to make."},
+			{"key", "name", "Which of the configuration's deployKeys to make or check."},
+			{"source", "source", "1password: use the key in the deploy key's SSH Key item. The configuration's \"source\" set to 1password does the same."},
+			{"auto-generate", "", "If the deploy key has no 1Password item, have 1Password generate one, read it back, and only then write to GitHub."},
 			{"replace", "", "Make a new key although the secret or the deploy key is already there: add the new key, set the secret, then delete the older deploy keys with the same title."},
+			{"check", "", "Change nothing: compare the public key in the deploy key's 1Password item with the repository's deploy key, and exit 1 if they differ."},
 		},
 		notes: []string{
-			"It makes an ed25519 key pair in memory, adds the public half to the repository as a deploy key and sets the private half as a secret of a GitHub Actions environment, which must already exist. The private key is never an argument, a file or printed, and no other copy is made.",
+			"It makes an ed25519 key pair in memory, adds the public half to the repository as a deploy key and sets the private half as a secret of a GitHub Actions environment, which must already exist. The private key is never an argument, a file or printed. Unless it is kept in 1Password (below), no other copy is made.",
+			"With --source 1password, --auto-generate, or a onePasswordItem in the configuration, it uses the key of a 1Password SSH Key item instead, which is then the copy. The item's title is onePasswordItem, else onePassword.itemTitle with owner/repository/name for {name}. An item that is already there is used as it is, also with --replace. --check compares that item with GitHub; it cannot check the secret, which GitHub never shows.",
 			"Without --replace it changes nothing if the secret is set or a deploy key has the title. After a failure, run it again with --replace.",
 			"Needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in, with admin access to the repository.",
 		},
 		examples: []string{
 			"secretferry deploy-key --key release",
 			"secretferry deploy-key --key release --replace",
+			"secretferry deploy-key --key release --source 1password --auto-generate",
+			"secretferry deploy-key --key release --check",
 		},
 	},
 	{

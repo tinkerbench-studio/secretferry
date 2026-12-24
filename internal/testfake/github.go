@@ -56,6 +56,13 @@ func NewGitHub(repository, environment, token string) *GitHub {
 	return g
 }
 
+// AddPublicKey puts a deploy key with this public key there before the test begins.
+func (g *GitHub) AddPublicKey(title, key string, readOnly bool) int64 {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.add(GitHubKey{Title: title, Key: key, ReadOnly: readOnly})
+}
+
 // AddKey puts a deploy key there before the test begins.
 func (g *GitHub) AddKey(title string) int64 {
 	g.mu.Lock()
@@ -135,6 +142,12 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 	case line == "POST /keys":
 		var k GitHubKey
 		_ = json.Unmarshal(raw, &k)
+		for _, there := range g.Keys {
+			if there.Key == k.Key {
+				refuse(w, 422, "key is already in use")
+				return
+			}
+		}
 		g.add(k)
 		answer(w, 201, k)
 	case strings.HasPrefix(path, "/keys/") && r.Method == http.MethodDelete:

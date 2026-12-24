@@ -635,6 +635,7 @@ type options struct {
 	// deploy-key
 	key     string
 	replace bool
+	check   bool
 
 	// config add-secret
 	kind          string
@@ -654,7 +655,7 @@ var commandFlags = map[string][]string{
 	"check":     {"config"},
 	"provision": {"config", "name", "secret", "param"},
 
-	"deploy-key": {"config", "key", "replace"},
+	"deploy-key": {"config", "key", "source", "auto-generate", "replace", "check"},
 
 	"config validate": {"config"},
 	"config init":     {"config", "account", "vault"},
@@ -685,7 +686,7 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 	var names, params, configs, secrets, confirms, sources, accounts, vaults listFlag
 	var kinds, templates, patterns, rules, messages, generates, defaults, warnings listFlag
 	var keys listFlag
-	var autoGenerate, replace bool
+	var autoGenerate, replace, check bool
 	if has("config") {
 		set.Var(&configs, "config", "")
 	}
@@ -713,6 +714,9 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 	if has("replace") {
 		set.BoolVar(&replace, "replace", false, "")
 	}
+	if has("check") {
+		set.BoolVar(&check, "check", false, "")
+	}
 	if has("account") {
 		set.Var(&accounts, "account", "")
 	}
@@ -738,7 +742,7 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 		return nil, ferry.Errorf("Unexpected word. %s", valueHint)
 	}
 
-	opts := &options{params: map[string][]string{}, autoGenerate: autoGenerate, replace: replace}
+	opts := &options{params: map[string][]string{}, autoGenerate: autoGenerate, replace: replace, check: check}
 	once := func(flagName string, l listFlag) (string, error) {
 		if len(l.values) > 1 {
 			return "", ferry.Errorf("--%s was given more than once.", flagName)

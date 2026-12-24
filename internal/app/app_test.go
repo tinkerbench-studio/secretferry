@@ -47,6 +47,9 @@ type harness struct {
 	lastPrompt string
 
 	envVars map[string]string
+
+	// config is the path of a configuration a test wrote for itself.
+	config string
 }
 
 func newHarness(t *testing.T, opts testfake.Options) *harness {
