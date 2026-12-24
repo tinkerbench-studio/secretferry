@@ -122,17 +122,6 @@ type envelope struct {
 	} `json:"result_info"`
 }
 
-func redact(text, value string) string {
-	if value == "" {
-		return text
-	}
-	text = strings.ReplaceAll(text, value, "[redacted]")
-	if quoted, err := json.Marshal(value); err == nil && len(quoted) > 2 {
-		text = strings.ReplaceAll(text, string(quoted[1:len(quoted)-1]), "[redacted]")
-	}
-	return text
-}
-
 func apiError(status int, env *envelope, value string) error {
 	var messages []string
 	if env != nil {
@@ -150,7 +139,7 @@ func apiError(status int, env *envelope, value string) error {
 	if status == 401 || status == 403 {
 		text += " The token needs the account permission Secrets Store: Edit (Read is enough for list)."
 	}
-	return ferry.Errorf("%s", redact(text, value))
+	return ferry.Errorf("%s", ferry.Redact(text, value))
 }
 
 func (c *Client) call(ctx context.Context, method, path string, body any, value string) (*envelope, error) {

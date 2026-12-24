@@ -1,5 +1,5 @@
-// Package github writes to GitHub: Actions environment secrets, which GitHub takes in and
-// never gives out, and a repository's deploy keys.
+// Package github writes to GitHub: Actions environment secrets and Dependabot secrets, which
+// GitHub takes in and never gives out, and a repository's deploy keys.
 package github
 
 import (
@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -62,6 +63,10 @@ type Repo struct {
 	Token   string
 	// Name is "owner/name".
 	Name string
+
+	// Set by a Store on its own copy: the permission its errors name, and the value they never show.
+	permission string
+	hide       string
 }
 
 // New makes a Repo for the real API.
@@ -78,7 +83,7 @@ type DeployKey struct {
 	ReadOnly bool   `json:"read_only"`
 }
 
-// SealingKey is an environment's public key: a secret is encrypted to it before it is sent.
+// SealingKey is the public key of a place secrets are kept: a secret is encrypted to it before it is sent.
 type SealingKey struct {
 	id  string
 	key [32]byte
@@ -91,29 +96,43 @@ func environmentPath(environment string) string {
 // SealingKey reads the environment's public key. It changes nothing, and fails if the
 // environment does not exist or the token may not use its secrets.
 func (r *Repo) SealingKey(ctx context.Context, environment string) (SealingKey, error) {
+	status, sealing, err := r.publicKey(ctx, environmentPath(environment), fmt.Sprintf("the environment %q", environment))
+	if status == http.StatusNotFound {
+		return SealingKey{}, r.noEnvironment(environment)
+	}
+	return sealing, err
+}
+
+func (r *Repo) noEnvironment(environment string) error {
+	return ferry.Errorf("GitHub has no environment %q in %s, or the token cannot see it. Create the environment under Settings, Environments first.", environment, r.Name)
+}
+
+// publicKey reads the key of the secrets at path; whose names them in a message.
+func (r *Repo) publicKey(ctx context.Context, path, whose string) (int, SealingKey, error) {
 	var out struct {
 		KeyID string `json:"key_id"`
 		Key   string `json:"key"`
 	}
-	status, err := r.call(ctx, http.MethodGet, environmentPath(environment)+"/public-key", nil, &out)
-	if status == http.StatusNotFound {
-		return SealingKey{}, ferry.Errorf("GitHub has no environment %q in %s, or the token cannot see it. Create the environment under Settings, Environments first.", environment, r.Name)
-	}
+	status, err := r.call(ctx, http.MethodGet, path+"/public-key", nil, &out)
 	if err != nil {
-		return SealingKey{}, err
+		return status, SealingKey{}, err
 	}
 	raw, err := base64.StdEncoding.DecodeString(out.Key)
 	if err != nil || len(raw) != 32 || out.KeyID == "" {
-		return SealingKey{}, ferry.Errorf("GitHub's public key for the environment %q is not one this can encrypt to.", environment)
+		return status, SealingKey{}, ferry.Errorf("GitHub's public key for %s is not one this can encrypt to.", whose)
 	}
 	sealing := SealingKey{id: out.KeyID}
 	copy(sealing.key[:], raw)
-	return sealing, nil
+	return status, sealing, nil
 }
 
 // HasSecret reports whether the environment has a secret of this name. GitHub never shows its value.
 func (r *Repo) HasSecret(ctx context.Context, environment, name string) (bool, error) {
-	status, err := r.call(ctx, http.MethodGet, environmentPath(environment)+"/"+url.PathEscape(name), nil, nil)
+	return r.hasSecret(ctx, environmentPath(environment), name)
+}
+
+func (r *Repo) hasSecret(ctx context.Context, path, name string) (bool, error) {
+	status, err := r.call(ctx, http.MethodGet, path+"/"+url.PathEscape(name), nil, nil)
 	if status == http.StatusNotFound {
 		return false, nil
 	}
@@ -124,13 +143,17 @@ func (r *Repo) HasSecret(ctx context.Context, environment, name string) (bool, e
 // environment's key, and only the encrypted form is sent. Carriage returns are removed
 // first: a key or script with Windows line endings does not load on a runner.
 func (r *Repo) SetSecret(ctx context.Context, environment, name, value string, sealing SealingKey) error {
-	value = strings.ReplaceAll(value, "\r", "")
+	return r.putSecret(ctx, environmentPath(environment), name, strings.ReplaceAll(value, "\r", ""), sealing)
+}
+
+// putSecret encrypts the value as it is and sends only that.
+func (r *Repo) putSecret(ctx context.Context, path, name, value string, sealing SealingKey) error {
 	sealed, err := box.SealAnonymous(nil, []byte(value), &sealing.key, rand.Reader)
 	if err != nil {
 		return ferry.Errorf("could not encrypt the secret")
 	}
 	body := map[string]string{"encrypted_value": base64.StdEncoding.EncodeToString(sealed), "key_id": sealing.id}
-	_, err = r.call(ctx, http.MethodPut, environmentPath(environment)+"/"+url.PathEscape(name), body, nil)
+	_, err = r.call(ctx, http.MethodPut, path+"/"+url.PathEscape(name), body, nil)
 	return err
 }
 
@@ -229,8 +252,14 @@ func (r *Repo) apiError(status int, raw []byte) error {
 		text += ": " + strings.Join(messages, "; ")
 	}
 	text = strings.TrimSuffix(text, ".") + "."
+	// Before the advice, which is fixed text, and before the token, which a value may hold.
+	text = ferry.Redact(text, r.hide)
 	if status == 401 || status == 403 || status == 404 {
-		text += " The token needs admin access to " + r.Name + ": the repo scope, or for a fine-grained token Administration and Environments, both read and write."
+		if r.permission != "" {
+			text += " " + needs(r.Name, r.permission)
+		} else {
+			text += " The token needs admin access to " + r.Name + ": the repo scope, or for a fine-grained token Administration and Environments, both read and write."
+		}
 	}
 	if r.Token != "" {
 		text = strings.ReplaceAll(text, r.Token, "[redacted]")

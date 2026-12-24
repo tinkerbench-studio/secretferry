@@ -8,7 +8,8 @@ import (
 	"testing"
 )
 
-const examplePath = "../../examples/secretferry.json"
+// The example without its GitHub target; TestTheExampleShowsAGitHubTarget reads the real one.
+const examplePath = "../testfake/testdata/secretferry.json"
 
 func loadExample(t *testing.T) *Config {
 	t.Helper()

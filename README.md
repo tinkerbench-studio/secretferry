@@ -5,13 +5,14 @@ argument, a log line or an error message.
 
 **Documentation: <https://tinkerbench-studio.github.io/secretferry/>**
 
-Today that means **1Password → Cloudflare Secrets Store**, and new SSH deploy keys into
+Today that means **1Password → Cloudflare Secrets Store** or a **GitHub Actions environment or
+Dependabot secret** ([GitHub targets](#github-targets)), and new SSH deploy keys into
 **GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)). The tool is built around two plain
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
 
 - a **source** is where a value is read from or backed up to (1Password, standard input, a prompt);
-- a **target** is where a value is written (Cloudflare Secrets Store, or for a deploy key a GitHub
-  Actions environment secret).
+- a **target** is where a value is written (Cloudflare Secrets Store, or a GitHub Actions
+  environment or Dependabot secret).
 
 It is one static binary with no runtime. Each project describes its own account, vault and
 naming convention in a `secretferry.json`; nothing project-specific is in the tool.
@@ -19,8 +20,8 @@ naming convention in a `secretferry.json`; nothing project-specific is in the to
 ## Status
 
 Early. The commands below are implemented and covered by tests that run against an in-memory
-fake of the Cloudflare API and a fake `op`. **It has not yet been run against a real Cloudflare
-account or a real 1Password vault**: try it on a throwaway secret in a sandbox account first.
+fakes of the Cloudflare and GitHub APIs and a fake `op`. **It has not yet been run against a real
+Cloudflare account or a real 1Password vault**: try it on a throwaway secret in a sandbox account first.
 
 ## Install
 
@@ -99,7 +100,8 @@ You also need:
 - a Cloudflare token that can edit Secrets Store (`CLOUDFLARE_API_TOKEN`, with the account
   permission *Secrets Store: Edit*). If `wrangler` is on your `PATH` and you have run
   `wrangler login`, secretferry will borrow that login when no token is set; wrangler is never
-  required, and that login may lack the permission;
+  required, and that login may lack the permission. A project whose secrets all have a
+  [GitHub target](#github-targets) needs a GitHub token instead;
 - the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`, or `op.exe` under WSL),
   signed in, for `provision`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
 
@@ -123,7 +125,8 @@ The commands that manage secrets read a `secretferry.json`. Make one, add the se
 None of these steps needs a token, the network or 1Password.
 
 ```sh
-# 1. An empty configuration, with your Cloudflare account and 1Password vault.
+# 1. An empty configuration, with your Cloudflare account (not needed if every secret
+#    has a GitHub target) and 1Password vault.
 secretferry config init --account 0123456789abcdef0123456789abcdef --vault Acme
 
 # 2. Describe a secret: what it is called, what its value must look like, and how to make it.
@@ -252,14 +255,14 @@ secretferry set --name acme-sandbox-01-signing-key --auto-generate
 secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key
 
 secretferry list     # names only, sorted
-secretferry check    # secrets in the store that no name template in your config produces
+secretferry check    # secrets in a target that your config does not name
 ```
 
 ### `set --auto-generate`
 
 With `--auto-generate`, `set` makes the value itself when none is given, in the form the secret's
-`generate` setting names. Because Cloudflare never shows a value again, it does what `provision`
-does: it saves the value as a 1Password item and **reads it back before Cloudflare is written to**, so
+`generate` setting names. Because a stored value is never shown again, it does what `provision`
+does: it saves the value as a 1Password item and **reads it back before the target is written to**, so
 that item is the copy. Details:
 
 - "None given" means a blank answer at the prompt (the prompt says "Enter to have secretferry make
@@ -310,13 +313,72 @@ does not match would sign with one key and publish another), and `alg`, `use` an
 present, say `ES256`, `sig` and `sign`. Only the private half is kept: the public half is in the
 same value, and a service that publishes it reads it from there.
 
-`provision` and `set --auto-generate` back the key up in 1Password and read it back before Cloudflare
+`provision` and `set --auto-generate` back the key up in 1Password and read it back before the target
 is written to, as for every other secret. `op item get --fields` prints a value that holds a comma
 or a double quote as one quoted CSV field, which a JSON key always does, so the read-back unwraps a
 value that comes back wrapped in double quotes and parses as one CSV field, and leaves every other
 value as it was. That unwrapping is tested against a fake that quotes like that, **not against a
-real `op`**: if a key does not read back, the run stops before Cloudflare is written to and says
+real `op`**: if a key does not read back, the run stops before the target is written to and says
 so.
+
+## GitHub targets
+
+A secret with no `target` goes to Cloudflare Secrets Store. Give it one and `set`, `rotate`, `list`,
+`check` and `provision` use GitHub for it instead, with the same value sources, 1Password backup and
+read-back, and `--confirm` to replace. GitHub, like Cloudflare, never shows a stored value.
+
+```json
+{
+  "onePassword": { "vault": "Acme" },
+  "secrets": [
+    {
+      "kind": "packages-token",
+      "name": "acme-packages-token",
+      "target": { "type": "github", "repository": "acme/widgets", "store": "dependabot", "secret": "PACKAGES_TOKEN" },
+      "value": { "rule": "printable" }
+    },
+    {
+      "kind": "release-token",
+      "name": "acme-release-token",
+      "target": { "type": "github", "repository": "acme/widgets", "store": "actions", "environment": "release", "secret": "API_TOKEN" },
+      "value": { "rule": "printable" }
+    }
+  ]
+}
+```
+
+No Cloudflare settings or token are needed when every secret has a GitHub target. In the same file as
+secrets with no target, those still go to Cloudflare.
+
+```sh
+secretferry set --name acme-packages-token           # asks for the token at a hidden prompt
+secretferry rotate --name acme-packages-token --confirm acme-packages-token
+```
+
+| Field | Meaning |
+| --- | --- |
+| `secrets[].target.type` | `github`. Leave `target` out for Cloudflare. |
+| `secrets[].target.repository` | `owner/name`. |
+| `secrets[].target.store` | `actions` (an Actions environment's secrets) or `dependabot` (the repository's Dependabot secrets). |
+| `secrets[].target.environment` | For `actions` only, and required there. The environment must already exist. |
+| `secrets[].target.secret` | The secret's name on GitHub: upper-case letters, digits and underscores, not starting with a digit or `GITHUB_`. |
+
+The entry's `name` is still what `--name` takes and what the 1Password item is titled with; it is
+separate from `target.secret`, so two repositories can each have a `PACKAGES_TOKEN`. It has no
+`{placeholder}`: one entry is one GitHub secret. Two entries, or an entry and a deploy key, may not
+set the same GitHub secret. There is no `config` command for `target`: add it to the JSON by hand
+and run `secretferry config validate`.
+
+The value is encrypted on your machine to the store's public key before it is sent. A value is at
+most 48 KB. The token comes from `GH_TOKEN`, `GITHUB_TOKEN` or the
+[`gh` CLI](https://cli.github.com)'s login, and needs the `repo` scope, or for a fine-grained token
+the repository permission *Environments* (`actions`) or *Dependabot secrets* (`dependabot`), read and
+write (read is enough for `list` and `check`).
+
+`list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
+the ones there that no target and no deploy key sets.
+
+GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.
 
 ## GitHub deploy keys
 
@@ -431,21 +493,20 @@ This handling of SSH Key items has been tested against a fake `op`, **not a real
 | `deployKeys[].onePasswordItem` | The title of the key's SSH Key item, if not the one `onePassword.itemTitle` gives. A key that sets it always uses the item. |
 
 There is no `config` command for these: edit the JSON and run `secretferry config validate`.
-`set`, `rotate` and `provision` write to Cloudflare only.
 
 ## Why the value is never an argument
 
-Cloudflare never returns a stored value, to anyone, so **the only copy of a key is the one made
-before it is sent**. `provision` therefore saves the key in 1Password and reads it back before it
-touches Cloudflare. Separately, a value in an argument is in a process list and a shell history,
+Neither Cloudflare nor GitHub returns a stored value, to anyone, so **the only copy of a key is the
+one made before it is sent**. `provision` therefore saves the key in 1Password and reads it back
+before it writes to either. Separately, a value in an argument is in a process list and a shell history,
 so there is no option for it:
 
 - the value is read from the chosen source (a prompt, standard input or the 1Password item), and
-  goes to Cloudflare in a request body and nowhere else;
+  goes to its target in a request body and nowhere else (to GitHub only encrypted);
 - an unknown option or a stray word is refused **without being quoted**, since it may be the value;
   so are a `--name`, `--secret` or `--param` that does not fit the configuration;
-- an error from the Cloudflare API is shown with the value replaced by `[redacted]`, whether the
-  API echoes it as typed or JSON-escaped;
+- an error from the Cloudflare or GitHub API is shown with the value replaced by `[redacted]`,
+  whether the API echoes it as typed or JSON-escaped;
 - the value is passed to `op` on standard input, never as an argument;
 - `list` and `check` print names, never values (there are none to show).
 
@@ -458,12 +519,13 @@ secretferry looks for `secretferry.json` in the working directory and then each 
 `--config <file>` to any command. Unknown fields are an error. The last column shows the
 `config add-secret` flag that sets a field; `config init` sets `--account` and `--vault`. An empty
 `secrets` list is valid, but `set`, `rotate`, `check` and `provision` need at least one
-secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github-deploy-keys).
+secret to act on. The `deployKeys` fields are under [GitHub deploy keys](#github-deploy-keys), and
+the `secrets[].target` fields under [GitHub targets](#github-targets).
 
 | Field | Meaning |
 | --- | --- |
 | `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`, and also makes `deploy-key` [use the key in 1Password](#keeping-the-key-in-1password); `prompt` and `stdin` do not apply to it. |
-| `cloudflare.accountId` | The 32-character account id. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
+| `cloudflare.accountId` | The 32-character account id, needed for secrets with no `target`. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
 | `cloudflare.scopes` | Which services may bind a new secret. Default `["workers"]`. |
 | `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and deploy keys kept in 1Password. |
 | `onePassword.itemTitle` | The title of a secret's or a deploy key's item; `{name}` is the secret's name, or `owner/repository/name` for a deploy key. Default `secretferry - {name}`. |
@@ -491,8 +553,8 @@ go test -race ./...
 golangci-lint run ./...
 ```
 
-The tests need no network, token or 1Password: `internal/testfake` is an in-memory Secrets Store
-that, like the real one, takes a value in and never gives one out.
+The tests need no network, token or 1Password: `internal/testfake` is an in-memory Secrets Store and
+GitHub repository that, like the real ones, take a value in and never give one out.
 
 ## Licence
 

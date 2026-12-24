@@ -131,6 +131,14 @@ func renderSecret(s Secret) string {
 		"      " + jstr("kind") + ": " + jstr(s.Kind),
 		"      " + jstr("name") + ": " + jstr(s.Name),
 	}
+	if t := s.Target; t != nil {
+		pairs := [][2]string{{"type", jstr(t.Type)}, {"repository", jstr(t.Repository)}, {"store", jstr(t.Store)}}
+		if t.Environment != "" {
+			pairs = append(pairs, [2]string{"environment", jstr(t.Environment)})
+		}
+		pairs = append(pairs, [2]string{"secret", jstr(t.Secret)})
+		fields = append(fields, "      "+jstr("target")+": "+inline(pairs...))
+	}
 	if len(s.Params) > 0 {
 		var pairs [][2]string
 		for _, k := range ordered(s.Params, s.Name) {

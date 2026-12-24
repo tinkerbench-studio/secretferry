@@ -44,6 +44,19 @@ func hasControl(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0
 }
 
+func validRepository(s string) bool {
+	return repositoryRe.MatchString(s) && !strings.HasSuffix(s, "/.") && !strings.HasSuffix(s, "/..")
+}
+
+func validEnvironment(s string) bool {
+	return s != "" && s != "." && s != ".." && !hasControl(s)
+}
+
+// destinationKey is the same for two configurations of one GitHub secret.
+func destinationKey(repository, store, environment, secret string) string {
+	return strings.ToLower(repository) + "\n" + store + "\n" + strings.ToLower(environment) + "\n" + secret
+}
+
 func (c *Config) validateDeployKeys() error {
 	if len(c.DeployKeys) == 0 {
 		return nil
@@ -61,10 +74,10 @@ func (c *Config) validateDeployKeys() error {
 			return ferry.Errorf("the deploy key %q is declared twice", k.Name)
 		}
 		names[k.Name] = true
-		if !repositoryRe.MatchString(k.Repository) || strings.HasSuffix(k.Repository, "/.") || strings.HasSuffix(k.Repository, "/..") {
+		if !validRepository(k.Repository) {
 			return ferry.Errorf("deploy key %q: repository must be owner/name", k.Name)
 		}
-		if k.Environment == "" || k.Environment == "." || k.Environment == ".." || hasControl(k.Environment) {
+		if !validEnvironment(k.Environment) {
 			return ferry.Errorf("deploy key %q: environment must name a GitHub Actions environment", k.Name)
 		}
 		if !secretNameRe.MatchString(k.Secret) || strings.HasPrefix(k.Secret, "GITHUB_") {
@@ -97,7 +110,7 @@ func (c *Config) validateDeployKeys() error {
 			return ferry.Errorf("two deploy keys for %s have the title %q; give each its own", k.Repository, k.Title)
 		}
 		titles[title] = true
-		secret := repository + "\n" + strings.ToLower(k.Environment) + "\n" + k.Secret
+		secret := destinationKey(k.Repository, StoreActions, k.Environment, k.Secret)
 		if secrets[secret] {
 			return ferry.Errorf("two deploy keys set the secret %s in the %s environment of %s", k.Secret, k.Environment, k.Repository)
 		}

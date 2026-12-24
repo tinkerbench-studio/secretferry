@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Getting started · secretferry</title>
-<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub without the value ever being an argument or a log line.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,7 @@
 <a class="skip" href="#content">Skip to content</a>
 <header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
 <div class="layout">
-<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html" aria-current="page">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html" aria-current="page">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="github-secrets.html">GitHub secrets</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
 <main id="content">
 <h1>Getting started</h1>
 <p class="lead">Every command except <code>version</code>, <code>upgrade</code> and <code>config init</code> reads a
@@ -20,6 +20,7 @@
 steps needs a token, the network or 1Password.</p>
 <h2 id="configure"><a href="#configure">1. Write the configuration</a></h2>
 <div class="code"><div class="cap">Shell</div><pre><code># 1. An empty configuration, with your Cloudflare account and 1Password vault.
+#    (No account is needed if every secret has a GitHub target.)
 secretferry config init --account 0123456789abcdef0123456789abcdef --vault Acme
 
 # 2. Describe a secret: its name, what the value must look like, and how to make it.
@@ -43,6 +44,7 @@ stops it, and it prints the flags that would do the same, ready to copy into a s
 <h2 id="token"><a href="#token">2. Give it a token</a></h2>
 <div class="code"><div class="cap">Linux and macOS</div><pre><code>export CLOUDFLARE_API_TOKEN=…</code></pre></div>
 <div class="code"><div class="cap">Windows (PowerShell)</div><pre><code>$env:CLOUDFLARE_API_TOKEN = '…'</code></pre></div>
+<p>A secret can instead be written to <a href="github-secrets.html">a GitHub Actions or Dependabot secret</a>, which needs a GitHub token.</p>
 <h2 id="use"><a href="#use">3. Set secrets</a></h2>
 <p>Make a key for every environment, save each in 1Password, check the copy reads back, and only then
 set it in Secrets Store. It is safe to run again after a failure.</p>
@@ -55,7 +57,7 @@ secretferry set --secret signing-key --param env=sandbox-01 --source 1password</
 <div class="code"><pre><code>secretferry set --name acme-sandbox-01-signing-key --auto-generate</code></pre></div>
 <p>If no value is given (a blank answer, blank standard input, or no 1Password item yet), secretferry
 makes one in the secret's <code>generate</code> form, saves it as a 1Password item and reads it back
-before Cloudflare is written to.</p>
+before the target is written to.</p>
 <ul>
 <li>A value that <strong>is</strong> given is used as it is or refused. It is never replaced by a made one.</li>
 <li>If the 1Password item already exists, that value is used, and the output says so.</li>
@@ -66,7 +68,7 @@ before Cloudflare is written to.</p>
 <div class="code"><pre><code>secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key</code></pre></div>
 <h2 id="look"><a href="#look">See what is there</a></h2>
 <div class="code"><pre><code>secretferry list     # names only, sorted
-secretferry check    # secrets in the store that no name template produces</code></pre></div>
+secretferry check    # secrets in a target that the configuration does not name</code></pre></div>
 <h2 id="p256"><a href="#p256">An ES256 signing key</a></h2>
 <p>For a P-256 private key as a JSON Web Key (for example for <code>private_key_jwt</code>, RFC 7523),
 use <code>p256-jwk</code> as both the rule and the generate form:</p>
@@ -84,7 +86,7 @@ secretferry provision --secret client-key</code></pre></div>
 same value. A key you supply must be an EC P-256 key whose <code>x</code> and <code>y</code> match
 <code>d</code>, and <code>alg</code>, <code>use</code> and <code>key_ops</code>, when present, must say
 <code>ES256</code>, <code>sig</code> and <code>sign</code>.</p>
-<div class="note warn">Reading a JSON value back from 1Password is tested against a fake <code>op</code>, not a real one. If a key does not read back, the run stops before Cloudflare is written to and says so.</div>
+<div class="note warn">Reading a JSON value back from 1Password is tested against a fake <code>op</code>, not a real one. If a key does not read back, the run stops before the target is written to and says so.</div>
 <footer>MIT licensed · <a href="https://github.com/tinkerbench-studio/secretferry">Source</a> · <a href="https://github.com/tinkerbench-studio/secretferry/issues">Report a problem</a></footer>
 </main>
 </div>

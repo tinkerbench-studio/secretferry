@@ -15,7 +15,9 @@ import (
 )
 
 const (
-	example = "../../examples/secretferry.json"
+	// The example configuration as it was before it showed a GitHub target (examples_test.go
+	// holds the two together), so these tests run against entries with no target.
+	example = "../testfake/testdata/secretferry.json"
 	// A value every kind's rule accepts is not possible (they differ), so each test says which it uses.
 	signingValue = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 	vendorValue  = "vendor-key-THE-SECRET-123"

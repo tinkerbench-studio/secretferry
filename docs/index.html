@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>secretferry documentation</title>
-<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub without the value ever being an argument or a log line.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,22 +12,22 @@
 <a class="skip" href="#content">Skip to content</a>
 <header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
 <div class="layout">
-<nav aria-label="Documentation"><ul><li><a href="index.html" aria-current="page">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
+<nav aria-label="Documentation"><ul><li><a href="index.html" aria-current="page">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="github-secrets.html">GitHub secrets</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html">How values are protected</a></li></ul></nav>
 <main id="content">
 <h1>secretferry</h1>
 <p class="lead">Moves a secret from where it is kept to where it is used, without the value ever being
 an argument, a log line or an error message.</p>
 <ul class="routes">
-<li><strong>1Password, a prompt or standard input</strong> <span aria-label="to">→</span> Cloudflare Secrets Store</li>
+<li><strong>1Password, a prompt or standard input</strong> <span aria-label="to">→</span> Cloudflare Secrets Store, or a GitHub Actions or Dependabot secret</li>
 <li><strong>A new SSH deploy key</strong> <span aria-label="to">→</span> a GitHub Actions environment secret</li>
 </ul>
 <p>It is one static binary with no runtime. Each project describes its own account, vault and naming
 convention in a <code>secretferry.json</code>; nothing project-specific is in the tool.</p>
-<div class="note warn"><strong>Early software.</strong> The commands are covered by tests that run against an in-memory fake of the Cloudflare API and a fake <code>op</code>. <strong>It has not yet been run against a real Cloudflare account or a real 1Password vault</strong>: try it on a throwaway secret in a sandbox account first.</div>
+<div class="note warn"><strong>Early software.</strong> The commands are covered by tests that run against an in-memory fakes of the Cloudflare and GitHub APIs and a fake <code>op</code>. <strong>It has not yet been run against a real Cloudflare account or a real 1Password vault</strong>: try it on a throwaway secret in a sandbox account first.</div>
 <h2 id="ideas"><a href="#ideas">Two plain ideas</a></h2>
 <ul>
 <li>A <strong>source</strong> is where a value is read from or backed up to: 1Password, standard input, a prompt.</li>
-<li>A <strong>target</strong> is where a value is written: Cloudflare Secrets Store, or for a deploy key a GitHub Actions environment secret.</li>
+<li>A <strong>target</strong> is where a value is written: Cloudflare Secrets Store, or a GitHub Actions environment or Dependabot secret.</li>
 </ul>
 <h2 id="next"><a href="#next">Where to go</a></h2>
 <ul class="cards">
@@ -35,6 +35,7 @@ convention in a <code>secretferry.json</code>; nothing project-specific is in th
 <li><a href="getting-started.html"><strong>Getting started</strong><span>Write a configuration and set your first secret.</span></a></li>
 <li><a href="commands.html"><strong>Commands</strong><span>Every command and option.</span></a></li>
 <li><a href="configuration.html"><strong>Configuration</strong><span>Every field of secretferry.json.</span></a></li>
+<li><a href="github-secrets.html"><strong>GitHub secrets</strong><span>Set Actions and Dependabot secrets.</span></a></li>
 <li><a href="deploy-keys.html"><strong>GitHub deploy keys</strong><span>Make and replace deploy keys.</span></a></li>
 <li><a href="security.html"><strong>How values are protected</strong><span>What the tool does to keep a value from leaking.</span></a></li>
 </ul>
