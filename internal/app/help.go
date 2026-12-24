@@ -198,6 +198,16 @@ var commandDocs = []commandDoc{
 		examples: []string{"secretferry config validate", "secretferry config validate --config path/to/secretferry.json"},
 	},
 	{
+		name:    "upgrade",
+		summary: "Upgrade to the latest release, after asking.",
+		usage:   []string{"secretferry upgrade"},
+		notes: []string{
+			"Looks up the latest release and, if it is newer, asks before doing anything. It downloads the archive for this platform, checks it against the release's checksums.txt and replaces the running program; if anything fails, the program is left as it was. It needs a terminal to ask in, and a release build.",
+			"The other commands that reach the network, and version, make the same check by themselves: after they succeed, at a terminal, at most once a day, and silently if it fails. There is no check when the time of the last one cannot be kept in your user cache directory. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.",
+		},
+		examples: []string{"secretferry upgrade"},
+	},
+	{
 		name:     "version",
 		summary:  "Print the version.",
 		usage:    []string{"secretferry version"},
@@ -311,8 +321,10 @@ func overview() string {
 		rows = append(rows, [2]string{name, d.summary})
 	}
 	version, _ := docFor("version")
+	upgrade, _ := docFor("upgrade")
 	rows = append(rows,
 		[2]string{"config", "Create and check secretferry.json: init, add-secret, validate."},
+		[2]string{"upgrade", upgrade.summary},
 		[2]string{"version", version.summary},
 		[2]string{"help", "Show this help, or a command's: secretferry help <command>."},
 	)
@@ -327,7 +339,7 @@ func overview() string {
 	b.WriteString("\nRun `secretferry <command> --help` for a command's options and examples.\n")
 	b.WriteString(`
 Configuration:
-  Every command except version and config init reads a secretferry.json, found in the
+  Every command except version, upgrade and config init reads a secretferry.json, found in the
   working directory or the nearest parent, or named with --config. Create one with
   'secretferry config init', then add secrets with 'secretferry config add-secret'.
 
@@ -337,6 +349,8 @@ Environment:
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
   GH_TOKEN                For deploy-key: a token with admin access to the repository.
                           GITHUB_TOKEN is used next, then 'gh auth token'.
+  SECRETFERRY_NO_UPDATE_CHECK
+                          Set to anything to stop the check for a newer release.
 
 Exit status: 0 on success, 1 on an error, 2 when run with no arguments.
 `)

@@ -12,7 +12,9 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
+	"time"
 
 	"golang.org/x/term"
 
@@ -22,6 +24,7 @@ import (
 	"github.com/tinkerbench-studio/secretferry/internal/source/onepassword"
 	"github.com/tinkerbench-studio/secretferry/internal/target/cloudflare"
 	"github.com/tinkerbench-studio/secretferry/internal/target/github"
+	"github.com/tinkerbench-studio/secretferry/internal/update"
 	"github.com/tinkerbench-studio/secretferry/internal/value"
 )
 
@@ -52,6 +55,10 @@ type Env struct {
 	// Random is where generated values come from; nil means crypto/rand.
 	Random  io.Reader
 	Version string
+	// Update checks for a newer release and installs it; nil means no check and no upgrade.
+	Update *update.Client
+	// OutputIsTerminal says whether standard output and error both reach a person. Nil means no.
+	OutputIsTerminal func() bool
 }
 
 // DefaultEnv is the real process.
@@ -68,6 +75,18 @@ func DefaultEnv(version string) Env {
 		WranglerToken:   cloudflare.WranglerAuthToken,
 		GHToken:         github.CLIAuthToken,
 		Version:         version,
+		Update: &update.Client{
+			BaseURL:    update.Releases,
+			HTTP:       &http.Client{},
+			GOOS:       runtime.GOOS,
+			GOARCH:     runtime.GOARCH,
+			CacheDir:   os.UserCacheDir,
+			Executable: os.Executable,
+			Now:        time.Now,
+		},
+		OutputIsTerminal: func() bool {
+			return term.IsTerminal(int(os.Stdout.Fd())) && term.IsTerminal(int(os.Stderr.Fd()))
+		},
 	}
 }
 
@@ -99,12 +118,16 @@ func Run(args []string, env Env) int {
 			return 0
 		}
 		_, _ = fmt.Fprintf(env.Stdout, "secretferry %s\n", env.Version)
+		offerUpgrade(context.Background(), env)
 		return 0
 	}
 
 	lines, err := dispatch(context.Background(), args, env)
 	if len(lines) > 0 {
 		_, _ = fmt.Fprintln(env.Stdout, strings.Join(lines, "\n"))
+	}
+	if errors.Is(err, errHelp) {
+		return 0
 	}
 	if err != nil {
 		var known *ferry.Error
@@ -116,6 +139,10 @@ func Run(args []string, env Env) int {
 		}
 		return 1
 	}
+	// The config commands need no network, and upgrade has just made its own check.
+	if args[0] != "config" && args[0] != "upgrade" {
+		offerUpgrade(context.Background(), env)
+	}
 	return 0
 }
 
@@ -124,15 +151,26 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 	if command == "config" {
 		return dispatchConfig(rest, env)
 	}
+	if command == "upgrade" {
+		if len(rest) == 1 && (rest[0] == "-h" || rest[0] == "--help") {
+			d, _ := docFor(command)
+			return []string{commandHelp(d)}, errHelp
+		}
+		if len(rest) > 0 {
+			// Not quoted, like every unexpected word.
+			return nil, ferry.Errorf("upgrade takes no options. %s", valueHint)
+		}
+		return nil, runUpgrade(ctx, env)
+	}
 	allowed, ok := commandFlags[command]
 	if !ok {
 		// The word is not quoted: it may be the value itself.
-		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, list, check, provision, deploy-key, config and version. Run `secretferry --help` for what each does. %s", valueHint)
+		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, list, check, provision, deploy-key, config, upgrade and version. Run `secretferry --help` for what each does. %s", valueHint)
 	}
 	opts, err := parseOptions(command, rest, allowed)
 	if errors.Is(err, errHelp) {
 		d, _ := docFor(command)
-		return []string{commandHelp(d)}, nil
+		return []string{commandHelp(d)}, errHelp
 	}
 	if err != nil {
 		return nil, err
