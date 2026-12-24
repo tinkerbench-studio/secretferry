@@ -23,6 +23,8 @@ type destination interface {
 	holder() string
 	// place completes "set ...": where the secret is.
 	place() string
+	// describe names the destination in full, for before the value is read.
+	describe() string
 	// maxBytes is the largest value it takes.
 	maxBytes() int
 }
@@ -49,6 +51,8 @@ func (s *cloudflareSecret) replace(ctx context.Context, value string) error {
 func (*cloudflareSecret) holder() string { return "Cloudflare" }
 func (*cloudflareSecret) place() string  { return "in Secrets Store" }
 func (*cloudflareSecret) maxBytes() int  { return cloudflare.MaxSecretBytes }
+
+func (*cloudflareSecret) describe() string { return "Cloudflare Secrets Store" }
 
 type githubSecret struct {
 	store   *github.Store
@@ -83,6 +87,16 @@ func (s *githubSecret) place() string {
 		return fmt.Sprintf("as the secret %s in the %s environment of %s", s.target.Secret, s.target.Environment, s.target.Repository)
 	}
 	return fmt.Sprintf("as the Dependabot secret %s of %s", s.target.Secret, s.target.Repository)
+}
+
+// describe quotes the environment if it has to: the configuration refuses ASCII control
+// characters in it, but not every character a terminal acts on.
+func (s *githubSecret) describe() string {
+	environment := ""
+	if s.target.Store == config.StoreActions {
+		environment = ", environment " + printable(s.target.Environment)
+	}
+	return fmt.Sprintf("GitHub repository %s, store %s%s, secret %s", s.target.Repository, s.target.Store, environment, s.target.Secret)
 }
 
 // targets connects to each service once, when a secret first needs it, so that a

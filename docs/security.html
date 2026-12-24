@@ -26,6 +26,8 @@ makes no copy: keep your own.</p>
 <li>It is read from the chosen source (a prompt, standard input or the 1Password item) and goes to
 its target (Cloudflare, or GitHub encrypted to the store's public key) in a request body and nowhere else,
 apart from a 1Password backup.</li>
+<li>Before <code>set</code> and <code>rotate</code> read it, they print the destination and the path of the
+<code>secretferry.json</code> that names it, to standard error.</li>
 <li>It is passed to <code>op</code> on standard input, never as an argument.</li>
 <li><code>list</code> and <code>check</code> print names, never values.</li>
 <li>A deploy key's private half goes only into the Actions secret. Kept in 1Password, it is
