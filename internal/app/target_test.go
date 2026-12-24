@@ -449,8 +449,12 @@ func TestCheckFlagsASecretsStoreCopyOfAGitHubSecret(t *testing.T) {
 	if err := os.WriteFile(h.config, []byte(cloud+depEntry+`]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h.refused([]string{"1 of 1 secrets do not follow"}, "check")
-	if !strings.Contains(h.stdout.String(), "  acme-packages-token (the configuration writes it to GitHub)\n") {
-		t.Errorf("stdout %q", h.stdout.String())
+	h.refused([]string{"1 of 1 secrets in Secrets Store belong to a GitHub target."}, "check")
+	out := h.stdout.String()
+	if out != "These secrets are in Secrets Store, but the configuration writes them to GitHub:\n  acme-packages-token\nAll 0 GitHub Dependabot secrets of acme/widgets are in the configuration.\n" {
+		t.Errorf("stdout %q", out)
+	}
+	if strings.Contains(h.stderr.String(), "naming convention") {
+		t.Errorf("stderr %q", h.stderr.String())
 	}
 }

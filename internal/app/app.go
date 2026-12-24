@@ -584,24 +584,32 @@ func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error
 		if err != nil {
 			return nil, err
 		}
-		var strays []string
+		var strays, moved []string
 		for _, name := range names {
 			switch kind, _, ok := cfg.Match(name); {
 			case !ok:
 				strays = append(strays, name)
 			case kind.Target != nil:
 				// Such as the copy left behind when a secret was moved to GitHub.
-				strays = append(strays, name+" (the configuration writes it to GitHub)")
+				moved = append(moved, name)
 			}
 		}
-		if len(strays) == 0 {
+		if len(strays) == 0 && len(moved) == 0 {
 			lines = append(lines, fmt.Sprintf("All %d secrets in the store follow the naming convention.", len(names)))
-		} else {
+		}
+		if len(strays) > 0 {
 			lines = append(lines, "These secrets match no name template in the configuration:")
 			for _, stray := range strays {
 				lines = append(lines, "  "+stray)
 			}
 			failures = append(failures, fmt.Sprintf("%d of %d secrets do not follow the naming convention.", len(strays), len(names)))
+		}
+		if len(moved) > 0 {
+			lines = append(lines, "These secrets are in Secrets Store, but the configuration writes them to GitHub:")
+			for _, name := range moved {
+				lines = append(lines, "  "+name)
+			}
+			failures = append(failures, fmt.Sprintf("%d of %d secrets in Secrets Store belong to a GitHub target.", len(moved), len(names)))
 		}
 	}
 	for _, listing := range githubListings(cfg) {

@@ -377,7 +377,8 @@ write (read is enough for `list` and `check`).
 
 `list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
 the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry
-with a target, such as a copy left behind by moving it to GitHub.
+with a target, such as a copy left behind by moving it to GitHub. Secrets Store is not
+asked when every secret has a target, so delete such a copy yourself after moving the last one.
 
 GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.
 

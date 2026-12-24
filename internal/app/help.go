@@ -106,7 +106,7 @@ var commandDocs = []commandDoc{
 		usage:   []string{"secretferry check"},
 		flags:   []flagDoc{docConfig},
 		notes: []string{
-			"In Secrets Store those are the names no name template of a secret without a target produces; in each GitHub store a target names, the secrets that no target and no deploy key sets. Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
+			"In Secrets Store those are the names no name template produces, and those of a secret with a target (Secrets Store is not asked when every secret has a target); in each GitHub store a target names, the secrets that no target and no deploy key sets. Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
 			"A secret with a \"target\" in the configuration is checked on GitHub. " + readTargetNote,
 		},
 		examples: []string{"secretferry check"},
