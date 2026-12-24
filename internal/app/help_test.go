@@ -69,7 +69,7 @@ func TestOverviewListsEveryCommandAndWhatTheyNeed(t *testing.T) {
 		}
 		for _, want := range []string{
 			"Usage:", "secretferry <command> [options]",
-			"  set ", "  rotate ", "  list ", "  check ", "  provision ", "  deploy-key ", "  config ", "  upgrade ", "  version ", "  help ",
+			"  set ", "  rotate ", "  list ", "  check ", "  provision ", "  deploy-key ", "  dependabot-secret ", "  config ", "  upgrade ", "  version ", "  help ",
 			"secretferry <command> --help",
 			"Configuration:", "secretferry config init", "secretferry config add-secret",
 			"Environment:", "CLOUDFLARE_API_TOKEN", "Secrets Store: Edit", "wrangler auth token", "CLOUDFLARE_ACCOUNT_ID", "GH_TOKEN", "SECRETFERRY_NO_UPDATE_CHECK",
@@ -218,8 +218,12 @@ func TestEveryDocumentedExampleParsesAndFitsTheExampleConfiguration(t *testing.T
 				}
 			}
 			if opts.key != "" {
-				if _, ok := cfg.DeployKey(opts.key); !ok {
-					t.Errorf("%s: example %q names a deploy key the example configuration lacks", d.name, ex)
+				_, ok := cfg.DeployKey(opts.key)
+				if d.name == "dependabot-secret" {
+					_, ok = cfg.DependabotSecret(opts.key)
+				}
+				if !ok {
+					t.Errorf("%s: example %q names a --key the example configuration lacks", d.name, ex)
 				}
 			}
 			if opts.secret != "" {

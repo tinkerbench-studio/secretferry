@@ -104,6 +104,13 @@ func Render(f File) string {
 		}
 		sections = append(sections, "  "+jstr("deployKeys")+": [\n"+strings.Join(blocks, ",\n")+"\n  ]")
 	}
+	if len(f.DependabotSecrets) > 0 {
+		blocks := make([]string, 0, len(f.DependabotSecrets))
+		for _, s := range f.DependabotSecrets {
+			blocks = append(blocks, renderDependabotSecret(s))
+		}
+		sections = append(sections, "  "+jstr("dependabotSecrets")+": [\n"+strings.Join(blocks, ",\n")+"\n  ]")
+	}
 	return "{\n" + strings.Join(sections, ",\n") + "\n}\n"
 }
 
@@ -122,6 +129,21 @@ func renderDeployKey(k DeployKey) string {
 	}
 	if k.OnePasswordItem != "" {
 		fields = append(fields, "      "+jstr("onePasswordItem")+": "+jstr(k.OnePasswordItem))
+	}
+	return "    {\n" + strings.Join(fields, ",\n") + "\n    }"
+}
+
+func renderDependabotSecret(s DependabotSecret) string {
+	fields := []string{
+		"      " + jstr("name") + ": " + jstr(s.Name),
+		"      " + jstr("repository") + ": " + jstr(s.Repository),
+		"      " + jstr("secret") + ": " + jstr(s.Secret),
+	}
+	if s.OnePasswordItem != "" {
+		fields = append(fields, "      "+jstr("onePasswordItem")+": "+jstr(s.OnePasswordItem))
+	}
+	if len(s.Scopes) > 0 {
+		fields = append(fields, "      "+jstr("scopes")+": "+jlist(s.Scopes))
 	}
 	return "    {\n" + strings.Join(fields, ",\n") + "\n    }"
 }

@@ -40,6 +40,14 @@ var (
 	secretNameRe = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 )
 
+func validRepository(s string) bool {
+	return repositoryRe.MatchString(s) && !strings.HasSuffix(s, "/.") && !strings.HasSuffix(s, "/..")
+}
+
+func validSecretName(s string) bool {
+	return secretNameRe.MatchString(s) && !strings.HasPrefix(s, "GITHUB_")
+}
+
 func hasControl(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0
 }
@@ -61,13 +69,13 @@ func (c *Config) validateDeployKeys() error {
 			return ferry.Errorf("the deploy key %q is declared twice", k.Name)
 		}
 		names[k.Name] = true
-		if !repositoryRe.MatchString(k.Repository) || strings.HasSuffix(k.Repository, "/.") || strings.HasSuffix(k.Repository, "/..") {
+		if !validRepository(k.Repository) {
 			return ferry.Errorf("deploy key %q: repository must be owner/name", k.Name)
 		}
 		if k.Environment == "" || k.Environment == "." || k.Environment == ".." || hasControl(k.Environment) {
 			return ferry.Errorf("deploy key %q: environment must name a GitHub Actions environment", k.Name)
 		}
-		if !secretNameRe.MatchString(k.Secret) || strings.HasPrefix(k.Secret, "GITHUB_") {
+		if !validSecretName(k.Secret) {
 			return ferry.Errorf("deploy key %q: secret must be upper-case letters, digits and underscores, not starting with a digit or GITHUB_", k.Name)
 		}
 		if k.Title == "" {

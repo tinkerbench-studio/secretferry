@@ -22,7 +22,7 @@ type GitHubKey struct {
 	ReadOnly bool   `json:"read_only"`
 }
 
-// GitHub is an in-memory repository with one Actions environment. Unlike the real API it
+// GitHub is an in-memory repository with one Actions environment and Dependabot secrets. Unlike the real API it
 // keeps what a secret decrypts to, so a test can check what was sent.
 type GitHub struct {
 	Server      *httptest.Server
@@ -41,8 +41,13 @@ type GitHub struct {
 	Log []string
 	// Bodies is every request body as it arrived.
 	Bodies []string
-	// Fail answers 500 to a request whose "METHOD path" starts with it.
-	Fail string
+	// Fail answers 500, or FailStatus, to a request whose "METHOD path" starts with it.
+	Fail       string
+	FailStatus int
+	// FailMessage is what that answer says, in place of "Server Error".
+	FailMessage string
+	// Dependabot is the repository's Dependabot secrets.
+	Dependabot map[string]string
 }
 
 // NewGitHub starts the fake.
@@ -51,7 +56,7 @@ func NewGitHub(repository, environment, token string) *GitHub {
 	if err != nil {
 		panic(err)
 	}
-	g := &GitHub{Repository: repository, Environment: environment, Token: token, public: public, private: private, nextID: 1, Secrets: map[string]string{}}
+	g := &GitHub{Repository: repository, Environment: environment, Token: token, public: public, private: private, nextID: 1, Secrets: map[string]string{}, Dependabot: map[string]string{}}
 	g.Server = httptest.NewServer(http.HandlerFunc(g.serve))
 	return g
 }
@@ -105,17 +110,29 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		g.Log = append(g.Log, line)
 	}
 	if g.Fail != "" && strings.HasPrefix(line, g.Fail) {
-		refuse(w, 500, "Server Error")
+		status, message := 500, "Server Error"
+		if g.FailStatus != 0 {
+			status = g.FailStatus
+		}
+		if g.FailMessage != "" {
+			message = g.FailMessage
+		}
+		refuse(w, status, message)
 		return
 	}
 
 	secrets := "/environments/" + g.Environment + "/secrets/"
+	store := g.Secrets
+	// Dependabot's secrets work like an environment's, under their own path.
+	if strings.HasPrefix(path, "/dependabot/secrets/") {
+		secrets, store = "/dependabot/secrets/", g.Dependabot //nolint:gosec // a path and a map, not a credential
+	}
 	switch {
 	case line == "GET "+secrets+"public-key":
 		answer(w, 200, map[string]string{"key_id": "k1", "key": base64.StdEncoding.EncodeToString(g.public[:])})
 	case strings.HasPrefix(path, secrets) && r.Method == http.MethodGet:
 		name := strings.TrimPrefix(path, secrets)
-		if _, ok := g.Secrets[name]; !ok {
+		if _, ok := store[name]; !ok {
 			refuse(w, 404, "Not Found")
 			return
 		}
@@ -132,7 +149,7 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 			refuse(w, 422, "Bad encryption")
 			return
 		}
-		g.Secrets[strings.TrimPrefix(path, secrets)] = string(value)
+		store[strings.TrimPrefix(path, secrets)] = string(value)
 		w.WriteHeader(201)
 	case line == "GET /keys":
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))

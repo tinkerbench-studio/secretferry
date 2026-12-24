@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How values are protected · secretferry</title>
-<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store and GitHub Actions without the value ever being an argument or a log line.">
+<meta name="description" content="secretferry moves secrets into Cloudflare Secrets Store, GitHub Actions and Dependabot without the value ever being an argument or a log line.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b5d66'/%3E%3Cpath d='M6 18h20l-4 7H10zM11 17v-7h10v7' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,7 @@
 <a class="skip" href="#content">Skip to content</a>
 <header><a class="brand" href="index.html">secretferry</a><a href="https://github.com/tinkerbench-studio/secretferry">GitHub</a></header>
 <div class="layout">
-<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="security.html" aria-current="page">How values are protected</a></li></ul></nav>
+<nav aria-label="Documentation"><ul><li><a href="index.html">Overview</a></li><li><a href="install.html">Install</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="commands.html">Commands</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="deploy-keys.html">GitHub deploy keys</a></li><li><a href="dependabot-secrets.html">Dependabot secrets</a></li><li><a href="security.html" aria-current="page">How values are protected</a></li></ul></nav>
 <main id="content">
 <h1>How values are protected</h1>
 <p class="lead">A value in an argument is in a process list and a shell history, so there is no option for one.</p>
@@ -26,6 +26,9 @@ makes no copy: keep your own.</p>
 <li>It is read from the chosen source (a prompt, standard input or the 1Password item) and goes to
 Cloudflare in a request body and nowhere else, apart from a 1Password backup.</li>
 <li>It is passed to <code>op</code> on standard input, never as an argument.</li>
+<li>A Dependabot secret's value is saved in 1Password and read back before GitHub is written to (unless it
+came from there), is encrypted to the repository's Dependabot key before it is sent, and is replaced by
+<code>[redacted]</code> in an error GitHub answers to that write.</li>
 <li><code>list</code> and <code>check</code> print names, never values.</li>
 <li>A deploy key's private half goes only into the Actions secret. Kept in 1Password, it is
 read from <code>op</code>'s output; <code>deploy-key --check</code> never asks for it.</li>
@@ -49,7 +52,8 @@ files come from it.</li>
 </ul>
 <h2 id="guard"><a href="#guard">Guards against mistakes</a></h2>
 <ul>
-<li><code>set</code> refuses a secret that is already set.</li>
+<li><code>set</code> refuses a secret that is already set, and so does <code>dependabot-secret</code> without
+<code>--replace</code>. <code>dependabot-secret</code> never overwrites a 1Password item.</li>
 <li><code>rotate</code> needs <code>--confirm &lt;name&gt;</code> and says what that kind of secret loses.</li>
 <li>Names must fit a <a href="configuration.html#naming">configured template</a>.</li>
 </ul>
