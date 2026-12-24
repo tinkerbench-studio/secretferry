@@ -230,6 +230,12 @@ func (r *Repo) call(ctx context.Context, method, path string, body, out any) (in
 	return resp.StatusCode, nil
 }
 
+// KeyInUse says whether GitHub refused a deploy key because it is registered already, on a
+// repository or an account.
+func KeyInUse(err error) bool {
+	return strings.Contains(err.Error(), "key is already in use")
+}
+
 func (r *Repo) apiError(status int, raw []byte) error {
 	var answer struct {
 		Message string `json:"message"`

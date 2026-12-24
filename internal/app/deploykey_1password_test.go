@@ -92,6 +92,9 @@ func TestReplaceWithAStaleItemSaysItsKeyIsUsed(t *testing.T) {
 		if code := h.itemKey(); code != 1 || len(g.Log) != 0 {
 			t.Fatalf("without --replace: exit %d, requests %v", code, g.Log)
 		}
+		if shown := h.stderr.String(); !strings.Contains(shown, "the key in the 1Password item") || !strings.Contains(shown, "--replace and the same flags") || strings.Contains(shown, "new key") {
+			t.Errorf("without --replace: stderr %q", shown)
+		}
 
 		g.Fail = "POST /keys"
 		if code := h.itemKey(append([]string{"--replace"}, flags...)...); code != 1 || !strings.Contains(h.stderr.String(), "was not added to acme/widgets") {
@@ -160,6 +163,9 @@ func TestDeployKeyWritesNothingToGitHubWhenTheItemFails(t *testing.T) {
 		if len(g.Log) != 0 {
 			t.Errorf("%s: changed %v", name, g.Log)
 		}
+		if name == "no read-back" && !strings.Contains(h.stdout.String(), "1Password generated a key") {
+			t.Errorf("%s: stdout %q", name, h.stdout.String())
+		}
 		if name == "op cannot list" && len(op.Items) != 0 {
 			t.Errorf("%s: made an item", name)
 		}
@@ -197,7 +203,7 @@ func TestDeployKeyCheckReadsOnlyThePublicKey(t *testing.T) {
 		want    string
 	}{
 		"match":         {func(g *testfake.GitHub, k string) { g.AddPublicKey("release", k, true) }, 0, "matches"},
-		"with a stray":  {func(g *testfake.GitHub, k string) { g.AddKey("release"); g.AddPublicKey("release", k, true) }, 0, "1 other"},
+		"with a stray":  {func(g *testfake.GitHub, k string) { g.AddKey("release"); g.AddPublicKey("release", k, true) }, 1, "1 other deploy key(s)"},
 		"nothing there": {func(*testfake.GitHub, string) {}, 1, "no deploy key titled"},
 		"another key":   {func(g *testfake.GitHub, _ string) { g.AddKey("release") }, 1, "is not the key"},
 		"another title": {func(g *testfake.GitHub, k string) { g.AddPublicKey("by hand", k, true) }, 1, `"by hand"`},
@@ -334,12 +340,118 @@ func TestDeployKeyTakesOnlyTheItemWithItsTitle(t *testing.T) {
 	assertKeptFromView(t, h, g, op)
 }
 
-// A key that was generated is reported although a later step fails.
-func TestDeployKeyReportsTheGeneratedItemWhenGitHubFails(t *testing.T) {
+// A key that was generated is reported although a later step fails, and the run that finishes the
+// job is told to keep its flags.
+func TestDeployKeyReportsTheGeneratedItemWhenALaterStepFails(t *testing.T) {
+	for fail, want := range map[string]string{
+		"POST /keys":        "with --replace and the same flags",
+		"PUT /environments": "with --replace and the same flags",
+		"DELETE /keys":      "holds the key in the 1Password item",
+	} {
+		h, g, op := itemHarness(t, "")
+		g.AddKey("release")
+		g.Fail = fail
+		if code := h.itemKey("--replace", "--auto-generate"); code != 1 || !strings.Contains(h.stdout.String(), "1Password generated a key") {
+			t.Errorf("%s: exit %d, stdout %q", fail, code, h.stdout.String())
+		}
+		if shown := h.stderr.String(); !strings.Contains(shown, want) || !strings.Contains(shown, "the same flags") || strings.Contains(shown, "new key") {
+			t.Errorf("%s: stderr %q", fail, shown)
+		}
+		assertKeptFromView(t, h, g, op)
+	}
+}
+
+// A key in use somewhere else is refused again however often the run is repeated.
+func TestDeployKeyDoesNotSayToRetryAKeyInUseElsewhere(t *testing.T) {
 	h, g, op := itemHarness(t, "")
-	g.Fail = "POST /keys"
-	if code := h.itemKey("--auto-generate"); code != 1 || !strings.Contains(h.stdout.String(), "1Password generated a key") || len(g.Keys) != 0 {
-		t.Errorf("exit %d, stdout %q, stderr %q", code, h.stdout.String(), h.stderr.String())
+	op.Add(testfake.NewSSHItem(itemName))
+	g.Fail, g.FailStatus, g.FailMessage = "POST /keys", 422, "key is already in use"
+	if code := h.itemKey(); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	shown := h.stderr.String()
+	if !strings.Contains(shown, "in use somewhere else") || strings.Contains(shown, "again") || strings.Contains(shown, "--replace") || strings.Contains(shown, "was not added") {
+		t.Errorf("stderr %q", shown)
+	}
+	if len(g.Keys) != 0 || len(g.Secrets) != 0 {
+		t.Errorf("changed: keys %+v", g.Keys)
 	}
 	assertKeptFromView(t, h, g, op)
+}
+
+func TestDeployKeyWithOtherAccessSaysToKeepTheFlags(t *testing.T) {
+	h, g, op := itemHarness(t, "")
+	item := testfake.NewSSHItem(itemName)
+	op.Add(item)
+	g.AddPublicKey("release", item.Public, false)
+	if code := h.itemKey("--replace"); code != 1 || !strings.Contains(h.stderr.String(), "--replace and the same flags") || len(g.Log) != 0 {
+		t.Errorf("exit %d, requests %v, stderr %q", code, g.Log, h.stderr.String())
+	}
+}
+
+// The item is all that marks a key opted in by a flag alone.
+func TestPlainReplaceDoesNotLeaveAnItemStale(t *testing.T) {
+	for _, flags := range [][]string{{"--source", "1password", "--auto-generate"}, {"--auto-generate"}} {
+		h, g, op := plainHarness(t, `"onePassword":{"vault":"Acme"}`)
+		if code := h.itemKey(flags...); code != 0 {
+			t.Fatalf("%v: exit %d, stderr %q", flags, code, h.stderr.String())
+		}
+		held := g.Secrets["RELEASE_DEPLOY_KEY"]
+		g.Log = nil
+		h.stderr.Reset()
+		if code := h.itemKey("--replace"); code != 1 || !strings.Contains(h.stderr.String(), "leave it holding the old one") {
+			t.Errorf("%v: exit %d, stderr %q", flags, code, h.stderr.String())
+		}
+		if len(g.Log) != 0 || g.Secrets["RELEASE_DEPLOY_KEY"] != held || len(op.Items) != 1 {
+			t.Errorf("%v: changed %v", flags, g.Log)
+		}
+		assertKeptFromView(t, h, g, op)
+	}
+}
+
+func TestPlainReplaceGoesAheadWithoutAnItem(t *testing.T) {
+	for name, c := range map[string]struct {
+		top, fail string
+		unchecked bool
+	}{
+		"no item":            {`"onePassword":{"vault":"Acme"}`, "", false},
+		"op cannot list":     {`"onePassword":{"vault":"Acme"}`, "item list", true},
+		"no vault to ask in": {`"source":"prompt"`, "", false},
+	} {
+		h, g, op := plainHarness(t, c.top)
+		op.Fail = c.fail
+		if code := h.itemKey("--replace"); code != 0 || len(g.Keys) != 1 {
+			t.Errorf("%s: exit %d, stderr %q", name, code, h.stderr.String())
+		}
+		if got := strings.Contains(h.stdout.String(), "was not checked"); got != c.unchecked {
+			t.Errorf("%s: stdout %q", name, h.stdout.String())
+		}
+		if name == "no vault to ask in" && len(op.Calls) != 0 {
+			t.Errorf("%s: calls %v", name, op.Calls)
+		}
+		assertKeptFromView(t, h, g, op)
+	}
+}
+
+// Two items of the title are items all the same: the vault was read, so the run stops.
+func TestPlainReplaceStopsAtTwoItemsOfTheTitle(t *testing.T) {
+	h, g, op := plainHarness(t, `"onePassword":{"vault":"Acme"}`)
+	for range 2 {
+		op.Add(testfake.NewSSHItem("secretferry - acme/widgets/release"))
+	}
+	if code := h.itemKey("--replace"); code != 1 || !strings.Contains(h.stderr.String(), "more than one") {
+		t.Errorf("exit %d, stderr %q", code, h.stderr.String())
+	}
+	if len(g.Log) != 0 || len(g.Keys) != 0 || len(g.Secrets) != 0 {
+		t.Errorf("changed %v", g.Log)
+	}
+	assertKeptFromView(t, h, g, op)
+}
+
+func TestPlainReplaceEscapesTheTitleItPrints(t *testing.T) {
+	h, _, op := plainHarness(t, `"onePassword":{"vault":"Acme","itemTitle":"\u001b {name}"}`)
+	op.Fail = "item list"
+	if code := h.itemKey("--replace"); code != 0 || strings.Contains(h.stdout.String(), "\x1b") {
+		t.Errorf("exit %d, stdout %q", code, h.stdout.String())
+	}
 }
