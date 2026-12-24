@@ -69,10 +69,10 @@ func TestOverviewListsEveryCommandAndWhatTheyNeed(t *testing.T) {
 		}
 		for _, want := range []string{
 			"Usage:", "secretferry <command> [options]",
-			"  set ", "  rotate ", "  list ", "  check ", "  provision ", "  config ", "  version ", "  help ",
+			"  set ", "  rotate ", "  list ", "  check ", "  provision ", "  deploy-key ", "  config ", "  version ", "  help ",
 			"secretferry <command> --help",
 			"Configuration:", "secretferry config init", "secretferry config add-secret",
-			"Environment:", "CLOUDFLARE_API_TOKEN", "Secrets Store: Edit", "wrangler auth token", "CLOUDFLARE_ACCOUNT_ID",
+			"Environment:", "CLOUDFLARE_API_TOKEN", "Secrets Store: Edit", "wrangler auth token", "CLOUDFLARE_ACCOUNT_ID", "GH_TOKEN",
 			"Exit status: 0 on success, 1 on an error, 2 when run with no arguments.",
 		} {
 			if !strings.Contains(out, want) {
@@ -215,6 +215,11 @@ func TestEveryDocumentedExampleParsesAndFitsTheExampleConfiguration(t *testing.T
 			for _, n := range opts.names {
 				if _, _, ok := cfg.Match(n); !ok {
 					t.Errorf("%s: example %q names %s, which the example configuration does not produce", d.name, ex, n)
+				}
+			}
+			if opts.key != "" {
+				if _, ok := cfg.DeployKey(opts.key); !ok {
+					t.Errorf("%s: example %q names a deploy key the example configuration lacks", d.name, ex)
 				}
 			}
 			if opts.secret != "" {

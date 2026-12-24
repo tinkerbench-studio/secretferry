@@ -59,6 +59,7 @@ type File struct {
 	Cloudflare  Cloudflare  `json:"cloudflare"`
 	OnePassword OnePassword `json:"onePassword"`
 	Secrets     []Secret    `json:"secrets"`
+	DeployKeys  []DeployKey `json:"deployKeys"`
 }
 
 // Cloudflare is where secrets are written.
@@ -232,6 +233,9 @@ func (c *Config) validate() error {
 			}
 		}
 		c.Kinds = append(c.Kinds, &Kind{Secret: s, Template: template, Rule: rule})
+	}
+	if err := c.validateDeployKeys(); err != nil {
+		return err
 	}
 	return c.checkDistinct()
 }

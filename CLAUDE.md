@@ -1,7 +1,8 @@
 # secretferry
 
 A Go CLI that moves a secret from 1Password, a prompt or standard input into Cloudflare
-Secrets Store. `README.md` describes what it does and how.
+Secrets Store, and makes SSH deploy keys into GitHub Actions environment secrets. `README.md`
+describes what it does and how.
 
 ## Checks
 
@@ -22,7 +23,7 @@ CI also builds for linux, darwin and windows, each on amd64 and arm64, with `CGO
 
 - Never change `version.json` in a pull request: the Release workflow raises it (README, "Releases").
 - A secret value is never an argument, a log line or part of an error message.
-- Tests use no network, token or real 1Password: `internal/testfake` and the fake `op`.
+- Tests use no network, token or real 1Password: `internal/testfake` (Cloudflare and GitHub) and the fake `op`.
 - This repository is public: no account ids, vault names or other private details in it.
 
 ## Shared ways of working

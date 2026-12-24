@@ -21,6 +21,7 @@ import (
 	"github.com/tinkerbench-studio/secretferry/internal/prompt"
 	"github.com/tinkerbench-studio/secretferry/internal/source/onepassword"
 	"github.com/tinkerbench-studio/secretferry/internal/target/cloudflare"
+	"github.com/tinkerbench-studio/secretferry/internal/target/github"
 	"github.com/tinkerbench-studio/secretferry/internal/value"
 )
 
@@ -42,6 +43,10 @@ type Env struct {
 	OP onepassword.Runner
 	// WranglerToken is the optional fallback for a token.
 	WranglerToken func() (string, error)
+	// GHToken is the fallback for a GitHub token; GitHubURL points the GitHub client
+	// somewhere else, and empty means the real API.
+	GHToken   func() (string, error)
+	GitHubURL string
 	// ReadValue reads a value at the prompt or from standard input; nil uses the terminal.
 	ReadValue func(promptText string) (string, error)
 	// Random is where generated values come from; nil means crypto/rand.
@@ -61,6 +66,7 @@ func DefaultEnv(version string) Env {
 		HTTP:            &http.Client{Timeout: httpTimeout},
 		OP:              onepassword.ExecRunner(),
 		WranglerToken:   cloudflare.WranglerAuthToken,
+		GHToken:         github.CLIAuthToken,
 		Version:         version,
 	}
 }
@@ -121,7 +127,7 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 	allowed, ok := commandFlags[command]
 	if !ok {
 		// The word is not quoted: it may be the value itself.
-		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, list, check, provision, config and version. Run `secretferry --help` for what each does. %s", valueHint)
+		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, list, check, provision, deploy-key, config and version. Run `secretferry --help` for what each does. %s", valueHint)
 	}
 	opts, err := parseOptions(command, rest, allowed)
 	if errors.Is(err, errHelp) {
@@ -135,7 +141,7 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if command != "list" {
+	if command != "list" && command != "deploy-key" {
 		if err := requireSecrets(cfg); err != nil {
 			return nil, err
 		}
@@ -150,6 +156,8 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 		return runList(ctx, env, cfg)
 	case "check":
 		return runCheck(ctx, env, cfg)
+	case "deploy-key":
+		return runDeployKey(ctx, env, cfg, opts)
 	default:
 		return runProvision(ctx, env, cfg, opts)
 	}
@@ -586,6 +594,10 @@ type options struct {
 	// set
 	autoGenerate bool
 
+	// deploy-key
+	key     string
+	replace bool
+
 	// config add-secret
 	kind          string
 	template      string
@@ -603,6 +615,8 @@ var commandFlags = map[string][]string{
 	"list":      {"config"},
 	"check":     {"config"},
 	"provision": {"config", "name", "secret", "param"},
+
+	"deploy-key": {"config", "key", "replace"},
 
 	"config validate": {"config"},
 	"config init":     {"config", "account", "vault"},
@@ -632,7 +646,8 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 	}
 	var names, params, configs, secrets, confirms, sources, accounts, vaults listFlag
 	var kinds, templates, patterns, rules, messages, generates, defaults, warnings listFlag
-	var autoGenerate bool
+	var keys listFlag
+	var autoGenerate, replace bool
 	if has("config") {
 		set.Var(&configs, "config", "")
 	}
@@ -653,6 +668,12 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 	}
 	if has("auto-generate") {
 		set.BoolVar(&autoGenerate, "auto-generate", false, "")
+	}
+	if has("key") {
+		set.Var(&keys, "key", "")
+	}
+	if has("replace") {
+		set.BoolVar(&replace, "replace", false, "")
 	}
 	if has("account") {
 		set.Var(&accounts, "account", "")
@@ -679,7 +700,7 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 		return nil, ferry.Errorf("Unexpected word. %s", valueHint)
 	}
 
-	opts := &options{params: map[string][]string{}, autoGenerate: autoGenerate}
+	opts := &options{params: map[string][]string{}, autoGenerate: autoGenerate, replace: replace}
 	once := func(flagName string, l listFlag) (string, error) {
 		if len(l.values) > 1 {
 			return "", ferry.Errorf("--%s was given more than once.", flagName)
@@ -691,6 +712,9 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 	}
 	var err error
 	if opts.config, err = once("config", configs); err != nil {
+		return nil, err
+	}
+	if opts.key, err = once("key", keys); err != nil {
 		return nil, err
 	}
 	if opts.secret, err = once("secret", secrets); err != nil {

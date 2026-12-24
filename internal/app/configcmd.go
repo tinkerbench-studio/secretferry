@@ -89,6 +89,22 @@ func runValidate(env Env, opts *options) ([]string, error) {
 		lines = append(lines, "    provisions by default: "+strings.Join(names, ", "))
 	}
 
+	if len(cfg.DeployKeys) > 0 {
+		lines = append(lines, "Deploy keys:")
+	}
+	for _, k := range cfg.DeployKeys {
+		access := "read only"
+		if k.Write {
+			access = "read and write"
+		}
+		lines = append(lines,
+			"  "+k.Name,
+			"    repository: "+k.Repository+" ("+access+")",
+			fmt.Sprintf("    secret:     %s in the %s environment", k.Secret, k.Environment),
+			"    title:      "+k.Title,
+		)
+	}
+
 	// Things that are not wrong in the file but will stop a command that needs them.
 	if cfg.Cloudflare.AccountID == "" && strings.TrimSpace(env.Getenv("CLOUDFLARE_ACCOUNT_ID")) == "" {
 		lines = append(lines, "Note: no Cloudflare account; set cloudflare.accountId or CLOUDFLARE_ACCOUNT_ID before set, rotate, list, check or provision.")
