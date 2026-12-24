@@ -31,6 +31,13 @@ apart from a 1Password backup.</li>
 <li>A deploy key's private half goes only into the Actions secret. Kept in 1Password, it is
 read from <code>op</code>'s output; <code>deploy-key --check</code> never asks for it.</li>
 </ul>
+<h2 id="browser"><a href="#browser">The browser gets no credentials</a></h2>
+<p>A secret's <a href="configuration.html#create-url"><code>createUrl</code></a> opens in a browser that may keep running
+long after the run. It is started without <code>CLOUDFLARE_API_TOKEN</code>, <code>CF_API_TOKEN</code>,
+<code>CF_API_KEY</code>, <code>CLOUDFLARE_API_KEY</code>, <code>GH_TOKEN</code>,
+<code>GITHUB_TOKEN</code>, <code>OP_SERVICE_ACCOUNT_TOKEN</code>, <code>OP_CONNECT_TOKEN</code> and
+<code>OP_SESSION…</code> in its environment; the rest of the environment is passed on. On Unix it has its own process
+group, so Ctrl-C at the prompt does not reach it.</p>
 <h2 id="errors"><a href="#errors">Errors never quote it</a></h2>
 <ul>
 <li>An unknown option or a stray word is refused <strong>without being quoted</strong>, since it may be the

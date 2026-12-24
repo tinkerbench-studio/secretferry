@@ -26,6 +26,10 @@ CI also builds for linux, darwin and windows, each on amd64 and arm64, with `CGO
 - A secret value is never an argument, a log line or part of an error message.
 - Tests use no network, token or real 1Password: `internal/testfake` (Cloudflare and GitHub) and the fake `op`.
 - This repository is public: no account ids, vault names or other private details in it.
+- Every change to behaviour (a command, option, message, exit code, environment variable,
+  `secretferry.json` field or what a run does) updates the website docs (`docs/*.html`, published at
+  the address in the README) in the same pull request, as well as `README.md` and the command's help.
+  `docs/commands.html` holds the help text, and a test fails when the two differ.
 
 ## Shared ways of working
 
