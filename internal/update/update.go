@@ -53,6 +53,8 @@ type Client struct {
 	// Executable is the path of the running binary.
 	Executable func() (string, error)
 	Now        func() time.Time
+	// Rename moves a file while the binary is replaced; nil means os.Rename.
+	Rename func(from, to string) error
 }
 
 // ---- versions ----
@@ -312,22 +314,30 @@ func (c *Client) replace(exe []byte) (string, error) {
 		return "", refused
 	}
 
+	rename := c.Rename
+	if rename == nil {
+		rename = os.Rename
+	}
 	if c.GOOS != "windows" {
-		if err := os.Rename(tmp.Name(), target); err != nil {
+		if err := rename(tmp.Name(), target); err != nil {
 			return "", refused
 		}
 		return target, nil
 	}
 	old := target + ".old"
 	_ = os.Remove(old) // left by the last upgrade, which could not delete itself
-	if err := os.Rename(target, old); err != nil {
+	if err := rename(target, old); err != nil {
+		// Another upgrade running at the same time may have done the work.
+		if installed, rerr := os.ReadFile(target); rerr == nil && bytes.Equal(installed, exe) { //nolint:gosec // the running program
+			return target, nil
+		}
 		if _, serr := os.Stat(old); serr == nil {
-			return "", ferry.Errorf("Could not replace %s; nothing was changed. %s is still in use: close any other secretferry that is running and try again.", target, old)
+			return "", ferry.Errorf("Could not replace %s: %s is still in use. Close any other secretferry that is running and try again. If another upgrade was running, `secretferry version` shows which release you have now.", target, old)
 		}
 		return "", refused
 	}
-	if err := os.Rename(tmp.Name(), target); err != nil {
-		if os.Rename(old, target) != nil {
+	if err := rename(tmp.Name(), target); err != nil {
+		if rename(old, target) != nil {
 			return "", ferry.Errorf("The upgrade failed and the old program is at %s; rename it back to %s.", old, target)
 		}
 		return "", refused

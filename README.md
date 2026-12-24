@@ -66,8 +66,10 @@ secretferry upgrade
 If there is a newer full release, it asks `[y/N]`, downloads the archive for your platform, checks
 it against the release's `checksums.txt` and replaces the running program; if anything fails, the
 program is left as it was. On Windows the old program may be left beside the new one as
-`secretferry.exe.old`, which you can delete and the next upgrade removes. It needs a terminal to ask in, and a release build: a `go install` or
-local build says `dev` and is not upgraded.
+`secretferry.exe.old`, which you can delete once no secretferry is running from it; the next upgrade removes it. An
+upgrade is refused while an older secretferry is still running from that file: close it and try again. If another
+upgrade has already put the same release in place, this one counts as done. It needs a terminal to ask in, and a
+release build: a `go install` or local build says `dev` and is not upgraded.
 
 `set`, `rotate`, `list`, `check`, `provision`, `deploy-key` and `version` make the same check by
 themselves after they succeed, at most once a day, and ask the same question. They do so only when
