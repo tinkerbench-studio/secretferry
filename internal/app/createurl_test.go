@@ -3,9 +3,11 @@ package app
 import (
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/tinkerbench-studio/secretferry/internal/browser"
 	"github.com/tinkerbench-studio/secretferry/internal/testfake"
 )
 
@@ -130,5 +132,14 @@ func TestValidateRefusesABadCreateURLAndWritesNothing(t *testing.T) {
 	h.refused([]string{`secret "packages-token": createUrl must be an https address`}, "config", "validate")
 	if h.stdout.Len() != 0 {
 		t.Errorf("stdout %q", h.stdout.String())
+	}
+}
+
+// Every other test here brings its own opener, so this holds the real binary to the real one. It
+// compares the functions without calling it.
+func TestTheRealProcessOpensTheBrowser(t *testing.T) {
+	got := reflect.ValueOf(DefaultEnv("test").OpenURL).Pointer()
+	if got != reflect.ValueOf(browser.Open).Pointer() {
+		t.Error("DefaultEnv does not open a createUrl with browser.Open")
 	}
 }
