@@ -54,3 +54,16 @@ func TestUpgradeDocsNameTheFileLeftOnWindows(t *testing.T) {
 		}
 	}
 }
+
+// target.scopes is set by hand, so the README lists the field and shows how it is written.
+func TestTheReadmeDocumentsTargetScopes(t *testing.T) {
+	text, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"| `secrets[].target.scopes` |", `"scopes": ["read:packages"]`, "An entry has `createUrl` or `target.scopes`, not both."} {
+		if !strings.Contains(string(text), want) {
+			t.Errorf("README.md does not have %s", want)
+		}
+	}
+}
