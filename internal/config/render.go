@@ -137,6 +137,9 @@ func renderSecret(s Secret) string {
 			pairs = append(pairs, [2]string{"environment", jstr(t.Environment)})
 		}
 		pairs = append(pairs, [2]string{"secret", jstr(t.Secret)})
+		if len(t.Scopes) > 0 {
+			pairs = append(pairs, [2]string{"scopes", jlist(t.Scopes)})
+		}
 		fields = append(fields, "      "+jstr("target")+": "+inline(pairs...))
 	}
 	if len(s.Params) > 0 {

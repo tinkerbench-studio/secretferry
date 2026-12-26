@@ -1,6 +1,8 @@
 package config
 
 import (
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -34,6 +36,27 @@ type Target struct {
 	Environment string `json:"environment"`
 	// Secret is the name the secret has on GitHub.
 	Secret string `json:"secret"`
+	// Scopes are the scopes of the classic personal access token that is the secret's value.
+	// The page that makes such a token is built from them, in place of a createUrl.
+	Scopes []string `json:"scopes"`
+}
+
+// scopeRe is the shape of a classic token scope, such as repo or read:packages. It keeps a scope
+// from adding to the address it is put in.
+var scopeRe = regexp.MustCompile(`^[a-z0-9_]+(:[a-z0-9_]+)?$`)
+
+// newTokenPage is GitHub's page for a new classic personal access token.
+const newTokenPage = "https://github.com/settings/tokens/new" //nolint:gosec // a page address, not a credential
+
+// CreatePage is the web page where a person makes the value: the createUrl, or for a target
+// with scopes the new token page with those scopes and the secret's name filled in. Empty when
+// the configuration names neither.
+func (k *Kind) CreatePage() string {
+	if k.Target == nil || len(k.Target.Scopes) == 0 {
+		return k.CreateURL
+	}
+	// A secret with a target has no placeholder, so Name is the name itself.
+	return newTokenPage + "?scopes=" + strings.Join(k.Target.Scopes, ",") + "&description=" + url.QueryEscape(k.Name)
 }
 
 func (t *Target) validate() error {
@@ -54,6 +77,10 @@ func (t *Target) validate() error {
 		return ferry.Errorf("target.secret must not start with GITHUB_, which GitHub keeps for itself")
 	case !secretNameRe.MatchString(t.Secret):
 		return ferry.Errorf("target.secret must be upper-case letters, digits and underscores, not starting with a digit")
+	case t.Scopes != nil && len(t.Scopes) == 0:
+		return ferry.Errorf("target.scopes is empty; name a scope, or leave it out")
+	case slices.ContainsFunc(t.Scopes, func(s string) bool { return !scopeRe.MatchString(s) }):
+		return ferry.Errorf("target.scopes must each be a classic token scope, such as repo or read:packages")
 	}
 	return nil
 }

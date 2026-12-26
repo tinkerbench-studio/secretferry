@@ -378,6 +378,7 @@ secretferry rotate --name acme-packages-token --confirm acme-packages-token
 | `secrets[].target.store` | `actions` (an Actions environment's secrets) or `dependabot` (the repository's Dependabot secrets). |
 | `secrets[].target.environment` | For `actions` only, and required there. The environment must already exist. |
 | `secrets[].target.secret` | The secret's name on GitHub: upper-case letters, digits and underscores, not starting with a digit or `GITHUB_`. |
+| `secrets[].target.scopes` | Optional: the scopes of the classic personal access token that is the value, such as `["read:packages"]`. `set` and `rotate` then offer [the new token page](#the-page-a-value-is-made-on) with them filled in. Not with `createUrl`. |
 
 The entry's `name` is still what `--name` takes and what the 1Password item is titled with; it is
 separate from `target.secret`, so two repositories can each have a `PACKAGES_TOKEN`. It has no
@@ -574,6 +575,17 @@ be pre-filled with its scopes and name:
 ```json
 "createUrl": "https://github.com/settings/tokens/new?scopes=read:packages&description=acme-packages-token"
 ```
+
+When the value is a classic GitHub token and the entry has a GitHub target, name its scopes there
+instead, and secretferry builds that address itself, with the entry's `name` as the token's
+description:
+
+```json
+"target": { "type": "github", "repository": "acme/widgets", "store": "dependabot", "secret": "PACKAGES_TOKEN", "scopes": ["read:packages"] }
+```
+
+An entry has `createUrl` or `target.scopes`, not both. `scopes` only fills in the page: secretferry
+does not check what scopes the token you paste has. It needs a release later than v0.4.1.
 
 ```text
 Make the value here: https://github.com/settings/tokens/new?scopes=read:packages&description=acme-packages-token

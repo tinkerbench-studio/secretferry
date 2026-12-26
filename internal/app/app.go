@@ -357,14 +357,15 @@ func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name 
 // then nobody is prompted. The address is printed first, so a browser that does not open costs
 // a copy and paste and not the run.
 func offerCreatePage(env Env, kind *config.Kind) {
-	if kind.CreateURL == "" || env.StdinIsTerminal == nil || !env.StdinIsTerminal() {
+	page := kind.CreatePage()
+	if page == "" || env.StdinIsTerminal == nil || !env.StdinIsTerminal() {
 		return
 	}
-	_, _ = fmt.Fprintf(env.Stderr, "Make the value here: %s\n", kind.CreateURL)
+	_, _ = fmt.Fprintf(env.Stderr, "Make the value here: %s\n", page)
 	if env.OpenURL == nil {
 		return
 	}
-	if err := env.OpenURL(kind.CreateURL); err != nil {
+	if err := env.OpenURL(page); err != nil {
 		_, _ = io.WriteString(env.Stderr, "Could not open a browser; open that address yourself.\n")
 	}
 }

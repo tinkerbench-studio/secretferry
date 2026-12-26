@@ -252,6 +252,9 @@ func (c *Config) validate() error {
 				return ferry.Errorf("secret %q: the name of a secret with a target has no {placeholder}; declare one secret for each place it goes", s.Kind)
 			}
 		}
+		if s.CreateURL != "" && s.Target != nil && s.Target.Scopes != nil {
+			return ferry.Errorf("secret %q: give createUrl or target.scopes, not both", s.Kind)
+		}
 		c.Kinds = append(c.Kinds, &Kind{Secret: s, Template: template, Rule: rule})
 	}
 	if err := c.validateDeployKeys(); err != nil {

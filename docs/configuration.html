@@ -29,7 +29,7 @@ which also suits CI.</p>
 <h2 id="create-url"><a href="#create-url">The page a value is made on</a></h2>
 <div class="note"><code>createUrl</code> needs a release later than v0.4.0. <code>secretferry version</code> says which one you have.</div>
 <p>Some values only a person can make, on a web page: no API creates a classic GitHub token. Give the entry a
-<code>createUrl</code>, whatever its target, and when <code>set</code> or <code>rotate</code> is about to ask for the
+<code>createUrl</code>, whatever its target (or, for a classic GitHub token, name its <a href="github-secrets.html#fields"><code>target.scopes</code></a> and secretferry builds the address, with the entry's <code>name</code> as the description; never both, and only in a release later than v0.4.1), and when <code>set</code> or <code>rotate</code> is about to ask for the
 value at a terminal it prints the address and tries to open it in your browser. A classic token page can be
 pre-filled with its scopes and name:</p>
 <div class="code"><pre><code>"createUrl": "https://github.com/settings/tokens/new?scopes=read:packages&amp;description=acme-packages-token"</code></pre></div>

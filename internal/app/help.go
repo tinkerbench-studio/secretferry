@@ -41,7 +41,7 @@ const targetNote = "A secret with a \"target\" in the configuration goes to GitH
 const destinationNote = "Before the value is read, the destination and the configuration file that names it are printed to standard error. Check them: a secretferry.json found in a parent directory may not be the one you meant."
 
 // createNote is what set and rotate say about a secret's createUrl.
-const createNote = "A secret with a \"createUrl\" in the configuration has that address printed and opened in the browser before the value is asked for at a terminal."
+const createNote = "A secret with a \"createUrl\" in the configuration, or a \"target\" with \"scopes\", has the page that makes the value printed and opened in the browser before the value is asked for at a terminal."
 
 // readTargetNote is the token a command that only reads GitHub targets needs.
 const readTargetNote = "That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Environments or Dependabot secrets (read is enough)."

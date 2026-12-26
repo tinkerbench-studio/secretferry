@@ -158,3 +158,26 @@ func TestTheRealProcessOpensTheBrowser(t *testing.T) {
 		t.Error("DefaultEnv does not open a createUrl with browser.Open")
 	}
 }
+
+func TestAPromptOnATerminalOpensThePageBuiltFromTheTargetScopes(t *testing.T) {
+	scoped := strings.Replace(pageConfiguration, `"createUrl": "`+makePage+`",`, "", 1)
+	scoped = strings.Replace(scoped, `"store"`, `"scopes": ["read:packages"], "store"`, 1)
+	page := "https://github.com/settings/tokens/new?scopes=read:packages&description=" + depName
+	for name, args := range map[string][]string{
+		"set":    {"set", "--name", depName},
+		"rotate": {"rotate", "--name", depName, "--confirm", depName},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, g := targetHarness(t, scoped)
+			if args[0] == "rotate" {
+				g.Dependabot[depSecret] = "old"
+			}
+			h.answer = ghValue
+			events := atATerminal(h, nil)
+			h.ok(args...)
+			if got, want := strings.Join(*events, "|"), "open "+page+"|ask"; got != want {
+				t.Errorf("events = %q, want %q", got, want)
+			}
+		})
+	}
+}
