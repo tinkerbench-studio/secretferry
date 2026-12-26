@@ -294,7 +294,9 @@ refuses to write): a `generate` form that
 fails its own `value.rule` (so `provision` could never succeed), two secrets whose templates
 produce the same name (so one would never be the one that checks the value), a `source` of
 `1password` with no vault, a [`createUrl`](#the-page-a-value-is-made-on) that is not an `https`
-address with a host, no user name or password and no spaces, and any field it does not recognise.
+address with a host, no user name or password and no spaces, a `target.scopes` that is empty, holds
+something that is not shaped like a classic token scope or stands beside a `createUrl`, and any field
+it does not recognise.
 
 ### An ES256 key: `p256-jwk`
 
@@ -593,7 +595,7 @@ Value for acme-packages-token (typed characters are not shown):
 ```
 
 No browser is opened when the value comes from standard input or 1Password, when `provision` makes
-or reuses it, or when the entry has no `createUrl`. `set --auto-generate` at a terminal still asks for
+or reuses it, or when the entry has neither `createUrl` nor `target.scopes`. `set --auto-generate` at a terminal still asks for
 the value, so the page opens before you answer, even if you then press Enter to have secretferry make
 one. The browser is started without
 `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CF_API_KEY`, `CLOUDFLARE_API_KEY`, `GH_TOKEN`,

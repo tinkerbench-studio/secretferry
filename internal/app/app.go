@@ -58,8 +58,8 @@ type Env struct {
 	// Random is where generated values come from; nil means crypto/rand.
 	Random  io.Reader
 	Version string
-	// OpenURL opens an entry's createUrl in the browser before its value is asked for; nil
-	// means none is opened.
+	// OpenURL opens the page that makes an entry's value (config.Kind.CreatePage) in the
+	// browser before the value is asked for; nil means none is opened.
 	OpenURL func(address string) error
 	// Update checks for a newer release and installs it; nil means no check and no upgrade.
 	Update *update.Client
