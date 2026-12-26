@@ -34,7 +34,7 @@ apart from a 1Password backup.</li>
 read from <code>op</code>'s output; <code>deploy-key --check</code> never asks for it.</li>
 </ul>
 <h2 id="browser"><a href="#browser">The browser gets no credentials</a></h2>
-<p>A secret's <a href="configuration.html#create-url"><code>createUrl</code></a> opens in a browser that may keep running
+<p>A secret's <a href="configuration.html#create-url"><code>createUrl</code></a>, or the page built from its <code>target.scopes</code>, opens in a browser that may keep running
 long after the run. It is started without <code>CLOUDFLARE_API_TOKEN</code>, <code>CF_API_TOKEN</code>,
 <code>CF_API_KEY</code>, <code>CLOUDFLARE_API_KEY</code>, <code>GH_TOKEN</code>,
 <code>GITHUB_TOKEN</code>, <code>OP_SERVICE_ACCOUNT_TOKEN</code>, <code>OP_CONNECT_TOKEN</code> and

@@ -385,3 +385,39 @@ func TestCreateURL(t *testing.T) {
 		})
 	}
 }
+
+func TestTargetScopes(t *testing.T) {
+	load := func(entry string) (*Config, error) {
+		return Parse([]byte(`{"secrets":[{"kind":"k","name":"acme token&x",`+entry+`}]}`), "test.json")
+	}
+	target := func(scopes string) string {
+		return `"target":{"type":"github","repository":"acme/widgets","store":"dependabot","secret":"TOKEN"` + scopes + `}`
+	}
+	cfg, err := load(target(`,"scopes":["read:packages","repo"]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const page = "https://github.com/settings/tokens/new?scopes=read:packages,repo&description=acme+token%26x"
+	if got := cfg.Kinds[0].CreatePage(); got != page {
+		t.Errorf("CreatePage() = %q, want %q", got, page)
+	}
+	// A file written back keeps the scopes.
+	again, err := Parse([]byte(Render(cfg.Raw)), "test.json")
+	if err != nil || again.Kinds[0].CreatePage() != page {
+		t.Errorf("scopes do not survive Render: %v", err)
+	}
+	if cfg, err := load(target("")); err != nil || cfg.Kinds[0].CreatePage() != "" {
+		t.Errorf("a target with no scopes has no page: %v", err)
+	}
+	for name, c := range map[string]struct{ entry, message string }{
+		"empty":          {target(`,"scopes":[]`), "target.scopes is empty"},
+		"a second query": {target(`,"scopes":["repo&description=x"]`), "target.scopes must each be"},
+		"a comma":        {target(`,"scopes":["repo,gist"]`), "target.scopes must each be"},
+		"blank":          {target(`,"scopes":[""]`), "target.scopes must each be"},
+		"with createUrl": {`"createUrl":"https://example.com",` + target(`,"scopes":["repo"]`), "give createUrl or target.scopes, not both"},
+	} {
+		if _, err := load(c.entry); err == nil || !strings.Contains(err.Error(), c.message) {
+			t.Errorf("%s: got %v, want %q", name, err, c.message)
+		}
+	}
+}

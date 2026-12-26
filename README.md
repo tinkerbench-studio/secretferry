@@ -294,7 +294,9 @@ refuses to write): a `generate` form that
 fails its own `value.rule` (so `provision` could never succeed), two secrets whose templates
 produce the same name (so one would never be the one that checks the value), a `source` of
 `1password` with no vault, a [`createUrl`](#the-page-a-value-is-made-on) that is not an `https`
-address with a host, no user name or password and no spaces, and any field it does not recognise.
+address with a host, no user name or password and no spaces, a `target.scopes` that is empty, holds
+something that is not shaped like a classic token scope or stands beside a `createUrl`, and any field
+it does not recognise.
 
 ### An ES256 key: `p256-jwk`
 
@@ -378,6 +380,7 @@ secretferry rotate --name acme-packages-token --confirm acme-packages-token
 | `secrets[].target.store` | `actions` (an Actions environment's secrets) or `dependabot` (the repository's Dependabot secrets). |
 | `secrets[].target.environment` | For `actions` only, and required there. The environment must already exist. |
 | `secrets[].target.secret` | The secret's name on GitHub: upper-case letters, digits and underscores, not starting with a digit or `GITHUB_`. |
+| `secrets[].target.scopes` | Optional: the scopes of the classic personal access token that is the value, such as `["read:packages"]`. `set` and `rotate` then offer [the new token page](#the-page-a-value-is-made-on) with them filled in. Not with `createUrl`. |
 
 The entry's `name` is still what `--name` takes and what the 1Password item is titled with; it is
 separate from `target.secret`, so two repositories can each have a `PACKAGES_TOKEN`. It has no
@@ -575,13 +578,24 @@ be pre-filled with its scopes and name:
 "createUrl": "https://github.com/settings/tokens/new?scopes=read:packages&description=acme-packages-token"
 ```
 
+When the value is a classic GitHub token and the entry has a GitHub target, name its scopes there
+instead, and secretferry builds that address itself, with the entry's `name` as the token's
+description:
+
+```json
+"target": { "type": "github", "repository": "acme/widgets", "store": "dependabot", "secret": "PACKAGES_TOKEN", "scopes": ["read:packages"] }
+```
+
+An entry has `createUrl` or `target.scopes`, not both. `scopes` only fills in the page: secretferry
+does not check what scopes the token you paste has. It needs a release later than v0.4.1.
+
 ```text
 Make the value here: https://github.com/settings/tokens/new?scopes=read:packages&description=acme-packages-token
 Value for acme-packages-token (typed characters are not shown):
 ```
 
 No browser is opened when the value comes from standard input or 1Password, when `provision` makes
-or reuses it, or when the entry has no `createUrl`. `set --auto-generate` at a terminal still asks for
+or reuses it, or when the entry has neither `createUrl` nor `target.scopes`. `set --auto-generate` at a terminal still asks for
 the value, so the page opens before you answer, even if you then press Enter to have secretferry make
 one. The browser is started without
 `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CF_API_KEY`, `CLOUDFLARE_API_KEY`, `GH_TOKEN`,
