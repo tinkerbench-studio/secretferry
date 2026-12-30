@@ -726,8 +726,9 @@ func runList(ctx context.Context, env Env, cfg *config.Config) ([]string, error)
 }
 
 // runCheck lists the secrets nothing in the configuration would have let this tool write: in
-// Secrets Store those no name template of a secret without a target produces, and in each GitHub
-// store those no target or deploy key names.
+// Secrets Store those no name template produces and those of a secret with a GitHub target, and
+// in each GitHub store those no target or deploy key names. A name of a secret for a command is
+// left alone.
 func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error) {
 	t := &targets{env: env, cfg: cfg}
 	var lines, failures []string
@@ -740,19 +741,17 @@ func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error
 		if err != nil {
 			return nil, err
 		}
-		var strays, moved, local []string
+		var strays, moved []string
 		for _, name := range names {
 			switch kind, _, ok := cfg.Match(name); {
 			case !ok:
 				strays = append(strays, name)
-			case kind.Target != nil && kind.Target.Type == config.TargetEnv:
-				local = append(local, name)
-			case kind.Target != nil:
+			case kind.Target != nil && kind.Target.Type == config.TargetGitHub:
 				// Such as the copy left behind when a secret was moved to GitHub.
 				moved = append(moved, name)
 			}
 		}
-		if len(strays) == 0 && len(moved) == 0 && len(local) == 0 {
+		if len(strays) == 0 && len(moved) == 0 {
 			lines = append(lines, fmt.Sprintf("All %d secrets in the store follow the naming convention.", len(names)))
 		}
 		if len(strays) > 0 {
@@ -768,13 +767,6 @@ func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error
 				lines = append(lines, "  "+name)
 			}
 			failures = append(failures, fmt.Sprintf("%d of %d secrets in Secrets Store belong to a GitHub target.", len(moved), len(names)))
-		}
-		if len(local) > 0 {
-			lines = append(lines, "These secrets are in Secrets Store, but the configuration keeps them for `secretferry run`:")
-			for _, name := range local {
-				lines = append(lines, "  "+name)
-			}
-			failures = append(failures, fmt.Sprintf("%d of %d secrets in Secrets Store belong to an env target.", len(local), len(names)))
 		}
 	}
 	for _, listing := range githubListings(cfg) {

@@ -35,7 +35,7 @@ var (
 )
 
 // targetNote is what every command that writes a secret says about targets.
-const targetNote = "A secret with a \"target\" in the configuration goes to GitHub instead, as an Actions secret (of the repository, or of one environment) or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Secrets, Environments or Dependabot secrets, read and write."
+const targetNote = "A secret with a GitHub \"target\" in the configuration goes to GitHub instead, as an Actions secret (of the repository, or of one environment) or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Secrets, Environments or Dependabot secrets, read and write. One with an env target is refused: it is written nowhere, and run gives it to a command."
 
 // destinationNote is what set and rotate print before they read a value.
 const destinationNote = "Before the value is read, the destination and the configuration file that names it are printed to standard error. Check them: a secretferry.json found in a parent directory may not be the one you meant."
@@ -135,8 +135,9 @@ var commandDocs = []commandDoc{
 		usage:   []string{"secretferry check"},
 		flags:   []flagDoc{docConfig},
 		notes: []string{
-			"In Secrets Store those are the names no name template produces, and those of a secret with a target (Secrets Store is not asked when every secret has a target); in each GitHub store a target names, the secrets that no target and no deploy key sets. Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
-			"A secret with a \"target\" in the configuration is checked on GitHub. " + readTargetNote,
+			"In Secrets Store those are the names no name template produces, and those of a secret with a GitHub target (Secrets Store is not asked when every secret has a target); in each GitHub store a target names, the secrets that no target and no deploy key sets. Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
+			"A secret with a GitHub \"target\" in the configuration is checked on GitHub. " + readTargetNote,
+			"A secret with an env target is left alone.",
 		},
 		examples: []string{"secretferry check"},
 	},

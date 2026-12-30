@@ -207,15 +207,31 @@ func TestATargetForACommandTakesALowerCaseVariable(t *testing.T) {
 	h.ok("config", "validate")
 }
 
-func TestCheckSaysALeftoverCopyIsForRun(t *testing.T) {
+func TestCheckLeavesASecretForACommandAloneInSecretsStore(t *testing.T) {
 	const cloud = `{"kind": "cloud", "name": "acme-cloud-key", "value": {"rule": "any"}}`
 	h, _ := runHarness(t, `{"cloudflare": {"accountId": "`+strings.Repeat("a", 32)+`"}, "secrets": [`+runEntry+`,`+cloud+`]}`, 0)
 	h.envVars["CLOUDFLARE_API_TOKEN"] = "tok"
 	h.api.Seed(runName, "x")
-	h.refused([]string{"belong to an env target"}, "check")
-	if out := h.stdout.String(); !strings.Contains(out, "for `secretferry run`:\n  "+runName) || strings.Contains(out, "GitHub") {
+	if out := h.ok("check"); strings.Contains(out, runName) {
 		t.Errorf("stdout %q", out)
 	}
+}
+
+func TestRunGivesEachSecretInItsOwnVariable(t *testing.T) {
+	const other = `{"kind": "other-token", "name": "acme-other-token", "value": {"rule": "printable"},
+	  "target": {"type": "env", "variable": "TF_VAR_other"}}`
+	h, r := runHarness(t, `{"onePassword": {"vault": "Acme"}, "secrets": [`+runEntry+`,`+other+`]}`, 0)
+	const otherValue = "OTHER-SECRET-789"
+	h.items["secretferry - "+runName] = runValue
+	h.items["secretferry - acme-other-token"] = otherValue
+	if code := h.runCommand("--name", runName, "--name", "acme-other-token", "--", "terraform"); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, h.stderr.String())
+	}
+	if !slices.Equal(r.variables, []string{"HOME=/home/a", "CLOUDFLARE_API_TOKEN=" + runValue, "TF_VAR_other=" + otherValue}) {
+		t.Errorf("%d variables", len(r.variables))
+	}
+	h.assertNeverShown(runValue)
+	h.assertNeverShown(otherValue)
 }
 
 // The real runner, with this test binary as the command.

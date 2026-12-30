@@ -130,7 +130,7 @@ None of these steps needs a token, the network or 1Password.
 
 ```sh
 # 1. An empty configuration, with your Cloudflare account (not needed if every secret
-#    has a GitHub target) and 1Password vault.
+#    has a target) and 1Password vault.
 secretferry config init --account 0123456789abcdef0123456789abcdef --vault Acme
 
 # 2. Describe a secret: what it is called, what its value must look like, and how to make it.
@@ -367,9 +367,9 @@ so.
 
 ## GitHub targets
 
-A secret with no `target` goes to Cloudflare Secrets Store. Give it one and `set`, `rotate`, `list`,
-`check` and `provision` use GitHub for it instead, with the same value sources, 1Password backup and
-read-back, and `--confirm` to replace. GitHub, like Cloudflare, never shows a stored value.
+A secret with no `target` goes to Cloudflare Secrets Store. Give it one of type `github` and `set`,
+`rotate`, `list`, `check` and `provision` use GitHub for it instead, with the same value sources,
+1Password backup and read-back, and `--confirm` to replace. GitHub, like Cloudflare, never shows a stored value.
 
 ```json
 {
@@ -402,7 +402,7 @@ secretferry rotate --name acme-packages-token --confirm acme-packages-token
 
 | Field | Meaning |
 | --- | --- |
-| `secrets[].target.type` | `github`. Leave `target` out for Cloudflare. |
+| `secrets[].target.type` | `github`. Leave `target` out for Cloudflare. (`env` is for [a command](#secrets-for-a-command).) |
 | `secrets[].target.repository` | `owner/name`. |
 | `secrets[].target.store` | `actions` (Actions secrets: an environment's, or the repository's own) or `dependabot` (the repository's Dependabot secrets). |
 | `secrets[].target.environment` | For `actions` only. Names the environment, which must already exist. Leave it out for a [repository secret](#repository-secrets). |
@@ -423,7 +423,7 @@ one) or *Dependabot secrets* (`dependabot`), read and write (read is enough for 
 
 `list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
 the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry
-with a target, such as a copy left behind by moving it to GitHub or to a [command](#secrets-for-a-command). Secrets Store is not
+with a GitHub target, such as a copy left behind by moving it to GitHub. Secrets Store is not
 asked when every secret has a target, so delete such a copy yourself after moving the last one.
 
 GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.

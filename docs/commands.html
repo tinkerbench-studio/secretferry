@@ -111,11 +111,13 @@ A secret with a "createUrl" in the configuration, or a "target" with "scopes",
 has the page that makes the value printed and opened in the browser before the
 value is asked for at a terminal.
 
-A secret with a "target" in the configuration goes to GitHub instead, as an
-Actions secret (of the repository, or of one environment) or a Dependabot
-secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the
-repo scope, or for a fine-grained token the repository permission Secrets,
-Environments or Dependabot secrets, read and write.
+A secret with a GitHub "target" in the configuration goes to GitHub instead,
+as an Actions secret (of the repository, or of one environment) or a
+Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is
+signed in: the repo scope, or for a fine-grained token the repository
+permission Secrets, Environments or Dependabot secrets, read and write. One
+with an env target is refused: it is written nowhere, and run gives it to a
+command.
 
 Examples:
   secretferry set --name acme-sandbox-01-signing-key
@@ -172,11 +174,13 @@ A secret with a "createUrl" in the configuration, or a "target" with "scopes",
 has the page that makes the value printed and opened in the browser before the
 value is asked for at a terminal.
 
-A secret with a "target" in the configuration goes to GitHub instead, as an
-Actions secret (of the repository, or of one environment) or a Dependabot
-secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the
-repo scope, or for a fine-grained token the repository permission Secrets,
-Environments or Dependabot secrets, read and write.
+A secret with a GitHub "target" in the configuration goes to GitHub instead,
+as an Actions secret (of the repository, or of one environment) or a
+Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is
+signed in: the repo scope, or for a fine-grained token the repository
+permission Secrets, Environments or Dependabot secrets, read and write. One
+with an env target is refused: it is written nowhere, and run gives it to a
+command.
 
 Examples:
   secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key
@@ -205,11 +209,13 @@ saves it; reads the item back and stops unless it matches; then sets it in
 Secrets Store, or in its GitHub target, unless it is already there. It is safe
 to run again after a failure.
 
-A secret with a "target" in the configuration goes to GitHub instead, as an
-Actions secret (of the repository, or of one environment) or a Dependabot
-secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the
-repo scope, or for a fine-grained token the repository permission Secrets,
-Environments or Dependabot secrets, read and write.
+A secret with a GitHub "target" in the configuration goes to GitHub instead,
+as an Actions secret (of the repository, or of one environment) or a
+Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is
+signed in: the repo scope, or for a fine-grained token the repository
+permission Secrets, Environments or Dependabot secrets, read and write. One
+with an env target is refused: it is written nowhere, and run gives it to a
+command.
 
 Needs onePassword.vault in the configuration and the 1Password CLI (op) signed
 in.
@@ -284,16 +290,18 @@ Options:
   --help           Show this help.
 
 In Secrets Store those are the names no name template produces, and those of a
-secret with a target (Secrets Store is not asked when every secret has a
-target); in each GitHub store a target names, the secrets that no target and
+secret with a GitHub target (Secrets Store is not asked when every secret has
+a target); in each GitHub store a target names, the secrets that no target and
 no deploy key sets. Exits 1 and lists them if there are any: they are secrets
 this tool would not have let you write, such as one under another project's
 name or a typo.
 
-A secret with a "target" in the configuration is checked on GitHub. That needs
-GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
-fine-grained token the repository permission Secrets, Environments or
-Dependabot secrets (read is enough).
+A secret with a GitHub "target" in the configuration is checked on GitHub.
+That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo
+scope, or for a fine-grained token the repository permission Secrets,
+Environments or Dependabot secrets (read is enough).
+
+A secret with an env target is left alone.
 
 Examples:
   secretferry check</code></pre></div><h2 id="deploy-key"><a href="#deploy-key">deploy-key</a></h2><div class="code"><pre><code>Make an SSH deploy key and put its private half in an Actions secret.
