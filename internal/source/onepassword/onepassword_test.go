@@ -177,3 +177,45 @@ func TestRunnerFallsBackOnlyWhenAProgramCannotBeRun(t *testing.T) {
 		})
 	}
 }
+
+func TestHasLooksForTheTitleInAListOfTheVault(t *testing.T) {
+	for name, c := range map[string]struct {
+		out  string
+		want bool
+	}{
+		"there":                 {`[{"id":"a","title":"other"},{"id":"b","title":"t"}]`, true},
+		"there in another case": {`[{"title":"T"}]`, true},
+		"not there":             {`[{"title":"other"}]`, false},
+		"nothing printed":       {"", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run, calls := recorder(c.out, nil)
+			got, err := (&Client{Vault: "Acme", Run: run}).Has("t")
+			if err != nil || got != c.want {
+				t.Errorf("Has = %v, %v; want %v", got, err, c.want)
+			}
+			if args := strings.Join((*calls)[0].args, " "); args != "item list --vault Acme --format json" {
+				t.Errorf("args = %s", args)
+			}
+		})
+	}
+}
+
+func TestHasNeverTakesAFailureToLookForAnAbsentItem(t *testing.T) {
+	for name, c := range map[string]struct {
+		out  string
+		err  error
+		want string
+	}{
+		"op failed":     {"", errors.New("exit status 1"), "signed in"},
+		"not JSON":      {"nonsense", nil, "not the JSON expected"},
+		"not installed": {"", ErrNotInstalled, "not installed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run, _ := recorder(c.out, c.err)
+			if _, err := (&Client{Vault: "V", Run: run}).Has("t"); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("error = %v", err)
+			}
+		})
+	}
+}

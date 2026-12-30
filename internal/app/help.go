@@ -31,7 +31,7 @@ var (
 	docName   = flagDoc{"name", "name", "The secret's full name, which must be one a name template in the configuration produces."}
 	docSecret = flagDoc{"secret", "kind", "Name the secret by its kind instead, with --param for each placeholder in its name template."}
 	docParam  = flagDoc{"param", "placeholder=value", "A value for a placeholder in the name, such as env=staging-01. Repeat for each placeholder."}
-	docSource = flagDoc{"source", "source", "Where to read the value from: prompt (the default: typed or pasted at a prompt that shows nothing, or standard input when there is no terminal), stdin (standard input to the end, even at a terminal) or 1password (the item the configuration names). The configuration's \"source\" sets a different default."}
+	docSource = flagDoc{"source", "source", "Where to read the value from: prompt (the default: typed or pasted at a prompt that shows nothing, or standard input when there is no terminal), stdin (standard input to the end, even at a terminal) or 1password (the item the configuration names; if the vault has none and the secret has no generate form, a person at a terminal is asked for the value, which is saved as that item and read back before the secret is written). The configuration's \"source\" sets a different default."}
 )
 
 // targetNote is what every command that writes a secret says about targets.
@@ -90,6 +90,7 @@ var commandDocs = []commandDoc{
 		},
 		notes: []string{
 			"Rotating overwrites the stored value in place. What depended on the old value stays unreadable unless the old value was kept somewhere else. The configuration's rotateWarning says what that is for each secret.",
+			"With --source 1password the new value is what the secret's item holds, and an item that is there is never changed: put the new value in it first. To be asked for the new value instead, for a secret with no generate form, rename or archive the item, which keeps the old value.",
 			destinationNote,
 			createNote,
 			targetNote,

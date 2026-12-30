@@ -82,8 +82,12 @@ Options:
                                nothing, or standard input when there is no
                                terminal), stdin (standard input to the end,
                                even at a terminal) or 1password (the item the
-                               configuration names). The configuration's
-                               "source" sets a different default.
+                               configuration names; if the vault has none and
+                               the secret has no generate form, a person at a
+                               terminal is asked for the value, which is saved
+                               as that item and read back before the secret is
+                               written). The configuration's "source" sets a
+                               different default.
   --auto-generate              If no value is given, make one in the secret's
                                generate form, save it as a 1Password item,
                                read it back, and only then set it. A value
@@ -137,8 +141,12 @@ Options:
                                nothing, or standard input when there is no
                                terminal), stdin (standard input to the end,
                                even at a terminal) or 1password (the item the
-                               configuration names). The configuration's
-                               "source" sets a different default.
+                               configuration names; if the vault has none and
+                               the secret has no generate form, a person at a
+                               terminal is asked for the value, which is saved
+                               as that item and read back before the secret is
+                               written). The configuration's "source" sets a
+                               different default.
   --confirm &lt;name&gt;             The secret's name again. Rotation replaces a
                                value that cannot be read back, so it asks
                                twice; without this it says what would be lost
@@ -148,6 +156,11 @@ Options:
 Rotating overwrites the stored value in place. What depended on the old value
 stays unreadable unless the old value was kept somewhere else. The
 configuration's rotateWarning says what that is for each secret.
+
+With --source 1password the new value is what the secret's item holds, and an
+item that is there is never changed: put the new value in it first. To be
+asked for the new value instead, for a secret with no generate form, rename or
+archive the item, which keeps the old value.
 
 Before the value is read, the destination and the configuration file that
 names it are printed to standard error. Check them: a secretferry.json found
