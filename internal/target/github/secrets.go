@@ -16,6 +16,7 @@ const MaxSecretBytes = 48 * 1024
 // What a token needs for each store. Reading is enough to list.
 const (
 	ActionsPermission    = "the repo scope, or for a fine-grained token the repository permission Environments, read and write (read is enough for list and check)"
+	RepositoryPermission = "the repo scope, or for a fine-grained token the repository permission Secrets, read and write (read is enough for list and check)"
 	DependabotPermission = "the repo scope, or for a fine-grained token the repository permission Dependabot secrets, read and write (read is enough for list and check)"
 )
 
@@ -30,29 +31,34 @@ type Store struct {
 	path string
 	// environment is set for an environment's secrets.
 	environment string
+	// whose names the store's key in a message.
+	whose string
+}
+
+// RepositoryStore is the repository's own Actions secrets.
+func (r *Repo) RepositoryStore() *Store {
+	s := &Store{repo: *r, path: "/actions/secrets", whose: "the repository's Actions secrets"}
+	s.repo.permission = RepositoryPermission
+	return s
 }
 
 // ActionsStore is the secrets of one Actions environment of the repository.
 func (r *Repo) ActionsStore(environment string) *Store {
-	s := &Store{repo: *r, path: environmentPath(environment), environment: environment}
+	s := &Store{repo: *r, path: environmentPath(environment), environment: environment, whose: fmt.Sprintf("the environment %q", environment)}
 	s.repo.permission = ActionsPermission
 	return s
 }
 
 // DependabotStore is the repository's Dependabot secrets.
 func (r *Repo) DependabotStore() *Store {
-	s := &Store{repo: *r, path: "/dependabot/secrets"}
+	s := &Store{repo: *r, path: "/dependabot/secrets", whose: "Dependabot"}
 	s.repo.permission = DependabotPermission
 	return s
 }
 
 // SealingKey reads the store's public key. It changes nothing.
 func (s *Store) SealingKey(ctx context.Context) (SealingKey, error) {
-	whose := "Dependabot"
-	if s.environment != "" {
-		whose = fmt.Sprintf("the environment %q", s.environment)
-	}
-	status, sealing, err := s.repo.publicKey(ctx, s.path, whose)
+	status, sealing, err := s.repo.publicKey(ctx, s.path, s.whose)
 	if status == http.StatusNotFound && s.environment != "" {
 		return SealingKey{}, ferry.Errorf("%v %s", s.repo.noEnvironment(s.environment), needs(s.repo.Name, s.repo.permission))
 	}

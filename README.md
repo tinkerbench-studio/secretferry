@@ -5,7 +5,7 @@ argument, a log line or an error message.
 
 **Documentation: <https://tinkerbench-studio.github.io/secretferry/>**
 
-Today that means **1Password → Cloudflare Secrets Store** or a **GitHub Actions environment or
+Today that means **1Password → Cloudflare Secrets Store** or a **GitHub Actions or
 Dependabot secret** ([GitHub targets](#github-targets)), and new SSH deploy keys into
 **GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)). The tool is built around two plain
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
@@ -377,8 +377,8 @@ secretferry rotate --name acme-packages-token --confirm acme-packages-token
 | --- | --- |
 | `secrets[].target.type` | `github`. Leave `target` out for Cloudflare. |
 | `secrets[].target.repository` | `owner/name`. |
-| `secrets[].target.store` | `actions` (an Actions environment's secrets) or `dependabot` (the repository's Dependabot secrets). |
-| `secrets[].target.environment` | For `actions` only, and required there. The environment must already exist. |
+| `secrets[].target.store` | `actions` (Actions secrets: an environment's, or the repository's own) or `dependabot` (the repository's Dependabot secrets). |
+| `secrets[].target.environment` | For `actions` only. Names the environment, which must already exist. Leave it out for a [repository secret](#repository-secrets). |
 | `secrets[].target.secret` | The secret's name on GitHub: upper-case letters, digits and underscores, not starting with a digit or `GITHUB_`. |
 | `secrets[].target.scopes` | Optional: the scopes of the classic personal access token that is the value, such as `["read:packages"]`. `set` and `rotate` then offer [the new token page](#the-page-a-value-is-made-on) with them filled in. Not with `createUrl`. |
 
@@ -391,8 +391,24 @@ and run `secretferry config validate`.
 The value is encrypted on your machine to the store's public key before it is sent. A value is at
 most 48 KB. The token comes from `GH_TOKEN`, `GITHUB_TOKEN` or the
 [`gh` CLI](https://cli.github.com)'s login, and needs the `repo` scope, or for a fine-grained token
-the repository permission *Environments* (`actions`) or *Dependabot secrets* (`dependabot`), read and
-write (read is enough for `list` and `check`).
+the repository permission *Environments* (`actions` with an `environment`), *Secrets* (`actions` without
+one) or *Dependabot secrets* (`dependabot`), read and write (read is enough for `list` and `check`).
+
+### Repository secrets
+
+An `actions` target with no `environment` is a secret of the repository itself, which a job that
+runs outside any environment can read:
+
+```json
+"target": { "type": "github", "repository": "acme/widgets", "store": "actions", "secret": "PLAN_TOKEN" }
+```
+
+Every workflow job that GitHub gives the repository's secrets can read it, so use an environment
+where only some jobs should. Leave `environment` out altogether: `""` is refused. The destination
+printed before the value is read says `no environment (a repository secret)`. A repository secret
+and an environment's secret of the same name are two secrets, and a job in that environment gets
+the environment's. Organisation secrets are not supported. Repository secrets need a release later
+than v0.4.2.
 
 `list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
 the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry

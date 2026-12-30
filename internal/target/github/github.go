@@ -1,4 +1,5 @@
-// Package github writes to GitHub: Actions environment secrets and Dependabot secrets, which
+// Package github writes to GitHub: Actions secrets of a repository or an environment and
+// Dependabot secrets, which
 // GitHub takes in and never gives out, and a repository's deploy keys.
 package github
 

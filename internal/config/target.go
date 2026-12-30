@@ -1,6 +1,8 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/url"
 	"regexp"
 	"slices"
@@ -15,7 +17,7 @@ const TargetGitHub = "github"
 
 // The places on GitHub a secret can go.
 const (
-	// StoreActions is an Actions environment's secrets.
+	// StoreActions is Actions secrets: an environment's, or with no environment the repository's.
 	StoreActions = "actions"
 	// StoreDependabot is the repository's Dependabot secrets.
 	StoreDependabot = "dependabot"
@@ -32,13 +34,37 @@ type Target struct {
 	Repository string `json:"repository"`
 	// Store is one of GitHubStores.
 	Store string `json:"store"`
-	// Environment is the Actions environment, for StoreActions only.
+	// Environment is the Actions environment, for StoreActions only. Empty means the secret is
+	// the repository's own.
 	Environment string `json:"environment"`
 	// Secret is the name the secret has on GitHub.
 	Secret string `json:"secret"`
 	// Scopes are the scopes of the classic personal access token that is the secret's value.
 	// The page that makes such a token is built from them, in place of a createUrl.
 	Scopes []string `json:"scopes"`
+
+	// emptyEnvironment records an "environment" written as "", which is refused: a repository
+	// secret is asked for only by leaving the field out.
+	emptyEnvironment bool
+}
+
+// UnmarshalJSON tells an environment written as "" from one left out. Unknown fields are
+// refused, as everywhere in the file.
+func (t *Target) UnmarshalJSON(data []byte) error {
+	type plain Target
+	in := struct {
+		*plain
+		Environment *string `json:"environment"`
+	}{plain: (*plain)(t)}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&in); err != nil {
+		return err
+	}
+	if in.Environment != nil {
+		t.Environment, t.emptyEnvironment = *in.Environment, *in.Environment == ""
+	}
+	return nil
 }
 
 // scopeRe is the shape of a classic token scope, such as repo or read:packages. It keeps a scope
@@ -67,10 +93,10 @@ func (t *Target) validate() error {
 		return ferry.Errorf("target.repository must be owner/name")
 	case !slices.Contains(GitHubStores, t.Store):
 		return ferry.Errorf("target.store must be one of %s", strings.Join(GitHubStores, ", "))
-	case t.Store == StoreActions && !validEnvironment(t.Environment):
-		return ferry.Errorf("target.environment must name a GitHub Actions environment")
-	case t.Store != StoreActions && t.Environment != "":
+	case t.Store != StoreActions && (t.Environment != "" || t.emptyEnvironment):
 		return ferry.Errorf("target.environment is only for the %s store", StoreActions)
+	case t.emptyEnvironment || t.Environment != "" && !validEnvironment(t.Environment):
+		return ferry.Errorf("target.environment must name a GitHub Actions environment; leave it out for a repository secret")
 	case t.Secret == "":
 		return ferry.Errorf("target.secret, the secret's name on GitHub, is required")
 	case strings.HasPrefix(strings.ToUpper(t.Secret), "GITHUB_"):

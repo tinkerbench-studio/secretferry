@@ -65,7 +65,8 @@ func TestATargetIsRefused(t *testing.T) {
 		"a secret name with a slash":    {"dependabot", map[string]any{"secret": "A/B"}, secretName},
 		"a GITHUB_ name":                {"dependabot", map[string]any{"secret": "GITHUB_TOKEN"}, prefix},
 		"a github_ name":                {"actions", map[string]any{"secret": "github_token"}, prefix},
-		"actions with no environment":   {"actions", map[string]any{"environment": nil}, environ},
+		"an environment written empty":  {"actions", map[string]any{"environment": ""}, "leave it out for a repository secret"},
+		"an empty one for dependabot":   {"dependabot", map[string]any{"environment": ""}, "target.environment is only for the actions store"},
 		"an environment of dots":        {"actions", map[string]any{"environment": ".."}, environ},
 		"an environment for dependabot": {"dependabot", map[string]any{"environment": "release"}, "target.environment is only for the actions store"},
 		"an unknown field":              {"dependabot", map[string]any{"organisation": "acme"}, "unknown field"},
@@ -117,5 +118,31 @@ func TestTwoEntriesSettingOneGitHubSecretAreRefused(t *testing.T) {
 		if err := parse(t, map[string]any{"secrets": []any{targetEntry(nil, "dependabot"), other}}); err != nil {
 			t.Errorf("another %s: %v", label, err)
 		}
+	}
+}
+
+// The actions store with no environment is the repository's own secrets.
+func TestARepositorySecretTarget(t *testing.T) {
+	repository := targetEntry(map[string]any{"environment": nil}, "actions")
+	if err := parse(t, map[string]any{"secrets": []any{repository}}); err != nil {
+		t.Fatal(err)
+	}
+	again := targetEntry(map[string]any{"environment": nil, "repository": "Acme/Widgets"}, "actions")
+	again["kind"], again["name"] = "other", "acme-other"
+	err := parse(t, map[string]any{"secrets": []any{repository, again}})
+	if err == nil || !strings.Contains(err.Error(), "set the same GitHub secret") {
+		t.Errorf("twice: got %v", err)
+	}
+	// An environment's secret, a Dependabot secret and a deploy key's of the same name are others.
+	for label, store := range map[string]string{"environment": "actions", "dependabot": "dependabot"} {
+		other := targetEntry(nil, store)
+		other["kind"], other["name"] = "other", "acme-other"
+		if err := parse(t, map[string]any{"secrets": []any{repository, other}}); err != nil {
+			t.Errorf("%s: %v", label, err)
+		}
+	}
+	key := map[string]any{"name": "release", "repository": "acme/widgets", "environment": "release", "secret": "PACKAGES_TOKEN"}
+	if err := parse(t, map[string]any{"secrets": []any{repository}, "deployKeys": []any{key}}); err != nil {
+		t.Errorf("a deploy key: %v", err)
 	}
 }

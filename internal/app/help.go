@@ -35,7 +35,7 @@ var (
 )
 
 // targetNote is what every command that writes a secret says about targets.
-const targetNote = "A secret with a \"target\" in the configuration goes to GitHub instead, as an Actions environment secret or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Environments or Dependabot secrets, read and write."
+const targetNote = "A secret with a \"target\" in the configuration goes to GitHub instead, as an Actions secret (of the repository, or of one environment) or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Secrets, Environments or Dependabot secrets, read and write."
 
 // destinationNote is what set and rotate print before they read a value.
 const destinationNote = "Before the value is read, the destination and the configuration file that names it are printed to standard error. Check them: a secretferry.json found in a parent directory may not be the one you meant."
@@ -44,7 +44,7 @@ const destinationNote = "Before the value is read, the destination and the confi
 const createNote = "A secret with a \"createUrl\" in the configuration, or a \"target\" with \"scopes\", has the page that makes the value printed and opened in the browser before the value is asked for at a terminal."
 
 // readTargetNote is the token a command that only reads GitHub targets needs.
-const readTargetNote = "That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Environments or Dependabot secrets (read is enough)."
+const readTargetNote = "That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Secrets, Environments or Dependabot secrets (read is enough)."
 
 // listTargetNote is what list adds for GitHub targets.
 const listTargetNote = "Where secrets have a GitHub \"target\", it then lists, under a heading, every name in each GitHub store a target names; GitHub returns no value either, and Secrets Store is not asked when every secret has a target. " + readTargetNote
@@ -380,9 +380,9 @@ Environment:
                           not set and wrangler is on your PATH, 'wrangler auth token' is used.
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
   GH_TOKEN                For deploy-key (a token with admin access to the repository)
-                          and secrets with a GitHub target (the permission Environments
-                          or Dependabot secrets). GITHUB_TOKEN is used next, then
-                          'gh auth token'.
+                          and secrets with a GitHub target (the permission Secrets,
+                          Environments or Dependabot secrets). GITHUB_TOKEN is used
+                          next, then 'gh auth token'.
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 
