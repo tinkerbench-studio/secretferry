@@ -82,7 +82,15 @@ func (s *githubSecret) replace(ctx context.Context, value string) error {
 func (*githubSecret) holder() string { return "GitHub" }
 func (*githubSecret) maxBytes() int  { return github.MaxSecretBytes }
 
+// repositorySecret reports whether a target is an Actions secret of the repository itself.
+func repositorySecret(t config.Target) bool {
+	return t.Store == config.StoreActions && t.Environment == ""
+}
+
 func (s *githubSecret) place() string {
+	if repositorySecret(s.target) {
+		return fmt.Sprintf("as the Actions repository secret %s of %s", s.target.Secret, s.target.Repository)
+	}
 	if s.target.Store == config.StoreActions {
 		return fmt.Sprintf("as the secret %s in the %s environment of %s", s.target.Secret, s.target.Environment, s.target.Repository)
 	}
@@ -93,7 +101,10 @@ func (s *githubSecret) place() string {
 // characters in it, but not every character a terminal acts on.
 func (s *githubSecret) describe() string {
 	environment := ""
-	if s.target.Store == config.StoreActions {
+	switch {
+	case repositorySecret(s.target):
+		environment = ", no environment (a repository secret)"
+	case s.target.Store == config.StoreActions:
 		environment = ", environment " + printable(s.target.Environment)
 	}
 	return fmt.Sprintf("GitHub repository %s, store %s%s, secret %s", s.target.Repository, s.target.Store, environment, s.target.Secret)
@@ -143,7 +154,10 @@ func (t *targets) cloudflareStore(ctx context.Context) (*cloudflare.Store, error
 
 func (t *targets) githubStore(target config.Target) (*github.Store, error) {
 	permission := github.DependabotPermission
-	if target.Store == config.StoreActions {
+	switch {
+	case repositorySecret(target):
+		permission = github.RepositoryPermission
+	case target.Store == config.StoreActions:
 		permission = github.ActionsPermission
 	}
 	if t.token == "" {
@@ -156,6 +170,9 @@ func (t *targets) githubStore(target config.Target) (*github.Store, error) {
 	repo := githubRepo(t.env, t.token, target.Repository)
 	switch target.Store {
 	case config.StoreActions:
+		if repositorySecret(target) {
+			return repo.RepositoryStore(), nil
+		}
 		return repo.ActionsStore(target.Environment), nil
 	case config.StoreDependabot:
 		return repo.DependabotStore(), nil
@@ -170,6 +187,9 @@ type githubListing struct {
 }
 
 func (l githubListing) title() string {
+	if repositorySecret(l.target) {
+		return "Actions repository secrets of " + l.target.Repository
+	}
 	if l.target.Store == config.StoreActions {
 		return fmt.Sprintf("secrets of the %s environment of %s", l.target.Environment, l.target.Repository)
 	}

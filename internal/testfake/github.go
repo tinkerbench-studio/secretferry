@@ -24,8 +24,8 @@ type GitHubKey struct {
 	ReadOnly bool   `json:"read_only"`
 }
 
-// GitHub is an in-memory repository with one Actions environment and Dependabot secrets, each
-// with its own public key. Unlike the real API it keeps what a secret decrypts to, so a test
+// GitHub is an in-memory repository with Actions secrets of its own, one Actions environment and
+// Dependabot secrets, each with its own public key. Unlike the real API it keeps what a secret decrypts to, so a test
 // can check what was sent.
 type GitHub struct {
 	Server      *httptest.Server
@@ -36,11 +36,13 @@ type GitHub struct {
 	mu             sync.Mutex
 	environmentKey sealingPair
 	dependabotKey  sealingPair
+	repositoryKey  sealingPair
 	nextID         int64
 
 	Keys []GitHubKey
-	// Secrets is the environment's secrets, Dependabot the repository's Dependabot secrets.
+	// Secrets is the environment's secrets, Actions the repository's own Actions secrets, Dependabot the repository's Dependabot secrets.
 	Secrets    map[string]string
+	Actions    map[string]string
 	Dependabot map[string]string
 	// Log is each request that changes something, as "METHOD path", in order.
 	Log []string
@@ -70,8 +72,8 @@ func newSealingPair(id string) sealingPair {
 // NewGitHub starts the fake.
 func NewGitHub(repository, environment, token string) *GitHub {
 	g := &GitHub{Repository: repository, Environment: environment, Token: token, nextID: 1,
-		environmentKey: newSealingPair("k1"), dependabotKey: newSealingPair("k2"),
-		Secrets: map[string]string{}, Dependabot: map[string]string{}}
+		environmentKey: newSealingPair("k1"), dependabotKey: newSealingPair("k2"), repositoryKey: newSealingPair("k3"),
+		Secrets: map[string]string{}, Actions: map[string]string{}, Dependabot: map[string]string{}}
 	g.Server = httptest.NewServer(http.HandlerFunc(g.serve))
 	return g
 }
@@ -137,7 +139,10 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	secrets, store, key := "/environments/"+g.Environment+"/secrets/", g.Secrets, g.environmentKey
-	// Dependabot's secrets work like an environment's, under their own path and key.
+	// The repository's Actions secrets and Dependabot's work like an environment's, under their own path and key.
+	if strings.HasPrefix(path, "/actions/secrets") {
+		secrets, store, key = "/actions/secrets/", g.Actions, g.repositoryKey //nolint:gosec // a path, a map and a test key pair
+	}
 	if strings.HasPrefix(path, "/dependabot/secrets") {
 		secrets, store, key = "/dependabot/secrets/", g.Dependabot, g.dependabotKey //nolint:gosec // a path, a map and a test key pair
 	}

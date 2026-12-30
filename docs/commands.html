@@ -53,9 +53,9 @@ Environment:
                           not set and wrangler is on your PATH, 'wrangler auth token' is used.
   CLOUDFLARE_ACCOUNT_ID   Overrides cloudflare.accountId in the configuration.
   GH_TOKEN                For deploy-key (a token with admin access to the repository)
-                          and secrets with a GitHub target (the permission Environments
-                          or Dependabot secrets). GITHUB_TOKEN is used next, then
-                          'gh auth token'.
+                          and secrets with a GitHub target (the permission Secrets,
+                          Environments or Dependabot secrets). GITHUB_TOKEN is used
+                          next, then 'gh auth token'.
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 
@@ -106,10 +106,10 @@ has the page that makes the value printed and opened in the browser before the
 value is asked for at a terminal.
 
 A secret with a "target" in the configuration goes to GitHub instead, as an
-Actions environment secret or a Dependabot secret. That needs GH_TOKEN,
-GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
-fine-grained token the repository permission Environments or Dependabot
-secrets, read and write.
+Actions secret (of the repository, or of one environment) or a Dependabot
+secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the
+repo scope, or for a fine-grained token the repository permission Secrets,
+Environments or Dependabot secrets, read and write.
 
 Examples:
   secretferry set --name acme-sandbox-01-signing-key
@@ -158,10 +158,10 @@ has the page that makes the value printed and opened in the browser before the
 value is asked for at a terminal.
 
 A secret with a "target" in the configuration goes to GitHub instead, as an
-Actions environment secret or a Dependabot secret. That needs GH_TOKEN,
-GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
-fine-grained token the repository permission Environments or Dependabot
-secrets, read and write.
+Actions secret (of the repository, or of one environment) or a Dependabot
+secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the
+repo scope, or for a fine-grained token the repository permission Secrets,
+Environments or Dependabot secrets, read and write.
 
 Examples:
   secretferry rotate --name acme-sandbox-01-signing-key --confirm acme-sandbox-01-signing-key
@@ -191,10 +191,10 @@ Secrets Store, or in its GitHub target, unless it is already there. It is safe
 to run again after a failure.
 
 A secret with a "target" in the configuration goes to GitHub instead, as an
-Actions environment secret or a Dependabot secret. That needs GH_TOKEN,
-GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
-fine-grained token the repository permission Environments or Dependabot
-secrets, read and write.
+Actions secret (of the repository, or of one environment) or a Dependabot
+secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the
+repo scope, or for a fine-grained token the repository permission Secrets,
+Environments or Dependabot secrets, read and write.
 
 Needs onePassword.vault in the configuration and the 1Password CLI (op) signed
 in.
@@ -221,8 +221,8 @@ Where secrets have a GitHub "target", it then lists, under a heading, every
 name in each GitHub store a target names; GitHub returns no value either, and
 Secrets Store is not asked when every secret has a target. That needs
 GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
-fine-grained token the repository permission Environments or Dependabot
-secrets (read is enough).
+fine-grained token the repository permission Secrets, Environments or
+Dependabot secrets (read is enough).
 
 Examples:
   secretferry list</code></pre></div><h2 id="check"><a href="#check">check</a></h2><div class="code"><pre><code>Find secrets in a target that the configuration does not name.
@@ -245,8 +245,8 @@ name or a typo.
 
 A secret with a "target" in the configuration is checked on GitHub. That needs
 GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a
-fine-grained token the repository permission Environments or Dependabot
-secrets (read is enough).
+fine-grained token the repository permission Secrets, Environments or
+Dependabot secrets (read is enough).
 
 Examples:
   secretferry check</code></pre></div><h2 id="deploy-key"><a href="#deploy-key">deploy-key</a></h2><div class="code"><pre><code>Make an SSH deploy key and put its private half in an Actions secret.

@@ -1,8 +1,8 @@
 # secretferry
 
 A Go CLI that moves a secret from 1Password, a prompt or standard input into Cloudflare
-Secrets Store, or, for a secret with a `target`, into a GitHub Actions environment secret or
-Dependabot secret. It also makes SSH deploy keys into Actions environment secrets. `README.md`
+Secrets Store, or, for a secret with a `target`, into a GitHub Actions repository or environment
+secret or a Dependabot secret. It also makes SSH deploy keys into Actions environment secrets. `README.md`
 describes what it does and how.
 
 ## Checks

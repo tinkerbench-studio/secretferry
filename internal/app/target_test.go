@@ -92,7 +92,7 @@ func assertNotSent(h *harness, g *testfake.GitHub, value string) {
 
 func assertUnwritten(t *testing.T, g *testfake.GitHub) {
 	t.Helper()
-	if len(g.Secrets) != 0 || len(g.Dependabot) != 0 {
+	if len(g.Secrets) != 0 || len(g.Actions) != 0 || len(g.Dependabot) != 0 {
 		t.Error("a secret was written to GitHub")
 	}
 }
@@ -489,4 +489,120 @@ func TestCheckFlagsASecretsStoreCopyOfAGitHubSecret(t *testing.T) {
 	if strings.Contains(h.stderr.String(), "naming convention") {
 		t.Errorf("stderr %q", h.stderr.String())
 	}
+}
+
+const repoName = "acme-plan-token"
+
+// A repository secret: the actions store with no environment.
+const repoEntry = `{"kind": "plan-token", "name": "acme-plan-token", "generate": "base64-32",
+  "target": {"type": "github", "repository": "acme/widgets", "store": "actions", "secret": "PLAN_TOKEN"}}`
+
+const repoOnly = `{"onePassword": {"vault": "Acme"}, "secrets": [` + repoEntry + `]}`
+
+func TestSetAndRotateARepositorySecret(t *testing.T) {
+	h, g := targetHarness(t, repoOnly)
+	h.answer = ghValue
+	out := h.ok("set", "--name", repoName)
+	if g.Actions["PLAN_TOKEN"] != ghValue || len(g.Secrets) != 0 || len(g.Dependabot) != 0 {
+		t.Errorf("stored %v", g.Actions)
+	}
+	if !slices.Equal(g.Log, []string{"PUT /actions/secrets/PLAN_TOKEN"}) {
+		t.Errorf("writes: %v", g.Log)
+	}
+	if !strings.Contains(out, "as the Actions repository secret PLAN_TOKEN of acme/widgets.") {
+		t.Errorf("stdout %q", out)
+	}
+	if !strings.Contains(h.stderr.String(), "store actions, no environment (a repository secret), secret PLAN_TOKEN.") {
+		t.Errorf("stderr %q", h.stderr.String())
+	}
+	assertNotSent(h, g, ghValue)
+
+	g.Log = nil
+	h.refused([]string{"is already set", "use rotate"}, "set", "--name", repoName)
+	if len(g.Log) != 0 {
+		t.Errorf("writes: %v", g.Log)
+	}
+	g.Actions["PLAN_TOKEN"], g.Log = "old", nil
+	h.refused([]string{"--confirm " + repoName}, "rotate", "--name", repoName)
+	if len(g.Log) != 0 || g.Actions["PLAN_TOKEN"] != "old" {
+		t.Errorf("writes: %v", g.Log)
+	}
+	h.ok("rotate", "--name", repoName, "--confirm", repoName)
+	if g.Actions["PLAN_TOKEN"] != ghValue {
+		t.Error("not rotated")
+	}
+	assertNotSent(h, g, ghValue)
+}
+
+func TestProvisionARepositorySecretFrom1Password(t *testing.T) {
+	h, g := targetHarness(t, repoOnly)
+	h.breakReadback = true
+	h.refused([]string{"stopped before GitHub."}, "provision", "--name", repoName)
+	assertUnwritten(t, g)
+
+	h, g = targetHarness(t, repoOnly)
+	h.items["secretferry - "+repoName] = ghValue
+	h.ok("provision", "--name", repoName)
+	if g.Actions["PLAN_TOKEN"] != ghValue {
+		t.Error("the item's value was not set")
+	}
+	g.Log = nil
+	if out := h.ok("provision", "--name", repoName); len(g.Log) != 0 || !strings.Contains(out, "is already set as the Actions repository secret") {
+		t.Errorf("a second run: %v, %q", g.Log, out)
+	}
+	assertNotSent(h, g, ghValue)
+}
+
+// The repository's secrets are listed and checked apart from an environment's and Dependabot's.
+func TestListAndCheckRepositorySecrets(t *testing.T) {
+	h, g := targetHarness(t, `{"secrets": [`+repoEntry+`,`+envEntry+`,`+depEntry+`],
+	  "deployKeys": [{"name": "release", "repository": "acme/widgets", "environment": "release", "secret": "RELEASE_DEPLOY_KEY"}]}`)
+	g.Actions["PLAN_TOKEN"], g.Dependabot[depSecret] = ghValue, ghValue
+	out := h.ok("list")
+	want := "GitHub Actions repository secrets of acme/widgets:\n  PLAN_TOKEN\nGitHub secrets of the release environment of acme/widgets:\n  (none)\n" +
+		"GitHub Dependabot secrets of acme/widgets:\n  PACKAGES_TOKEN\n"
+	if out != want {
+		t.Errorf("stdout %q", out)
+	}
+	if out := h.ok("check"); !strings.Contains(out, "All 1 GitHub Actions repository secrets of acme/widgets are in the configuration.") {
+		t.Errorf("stdout %q", out)
+	}
+	// A deploy key declares an environment secret, not a repository secret of its name.
+	g.Actions["RELEASE_DEPLOY_KEY"] = "x"
+	h.refused([]string{"1 of 2 GitHub Actions repository secrets of acme/widgets are not in the configuration."}, "check")
+	if !strings.Contains(h.stdout.String(), "  RELEASE_DEPLOY_KEY\n") {
+		t.Errorf("stdout %q", h.stdout.String())
+	}
+	assertNotSent(h, g, ghValue)
+}
+
+func TestARepositorySecretsErrorsNameThePermissionAndHideTheValue(t *testing.T) {
+	const permission = "repository permission Secrets, read and write"
+	for _, status := range []int{401, 403, 404} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			h, g := targetHarness(t, repoOnly)
+			g.Fail, g.FailStatus = "GET /actions/secrets", status
+			h.refused([]string{permission}, "set", "--name", repoName)
+			h.refused([]string{permission}, "list")
+			h.refused([]string{permission}, "check")
+			if h.asked != 0 {
+				t.Error("it asked for a value")
+			}
+			assertUnwritten(t, g)
+		})
+	}
+	t.Run("no token", func(t *testing.T) {
+		h, g := targetHarness(t, repoOnly)
+		h.envVars = map[string]string{}
+		h.env.GHToken = func() (string, error) { return "", errors.New("no gh") }
+		h.refused([]string{permission}, "set", "--name", repoName)
+		assertUnwritten(t, g)
+	})
+	t.Run("an echoed value", func(t *testing.T) {
+		h, g := targetHarness(t, repoOnly)
+		h.answer = ghValue
+		g.Fail, g.FailStatus, g.FailMessage = "PUT /actions/secrets", 422, "invalid value "+ghValue
+		h.refused([]string{"invalid value", "[redacted]"}, "set", "--name", repoName)
+		assertNotSent(h, g, ghValue)
+	})
 }
