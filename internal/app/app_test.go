@@ -33,6 +33,11 @@ type harness struct {
 	// The fake 1Password vault: item title to password.
 	items        map[string]string
 	opNotInstall bool
+	// opSignedOut fails every call, as `op` does when nobody is signed in. opNoCreate fails only
+	// the saving of an item, and opUnreadable only the reading of one.
+	opSignedOut  bool
+	opNoCreate   bool
+	opUnreadable bool
 	// opQuotesCSV makes `item get` print a value with a comma or a double quote as one quoted CSV
 	// field, as `op item get --fields` does: "a,b", and """q""" for "q".
 	opQuotesCSV bool
@@ -91,17 +96,27 @@ func (c *counting) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// op is a fake 1Password CLI for the two calls the tool makes.
+// op is a fake 1Password CLI for the calls the tool makes on password items.
 func (h *harness) op(args []string, stdin string) (string, error) {
 	h.opCalls = append(h.opCalls, args)
 	h.opStdin = append(h.opStdin, stdin)
 	if h.opNotInstall {
 		return "", onepassword.ErrNotInstalled
 	}
+	if h.opSignedOut || (h.opNoCreate && len(args) > 1 && args[1] == "create") {
+		return "", errors.New("op failed")
+	}
 	switch {
+	case len(args) >= 2 && args[0] == "item" && args[1] == "list":
+		list := []map[string]string{}
+		for title := range h.items {
+			list = append(list, map[string]string{"title": title})
+		}
+		out, err := json.Marshal(list)
+		return string(out), err
 	case len(args) >= 3 && args[0] == "item" && args[1] == "get":
 		password, ok := h.items[args[2]]
-		if !ok {
+		if !ok || h.opUnreadable {
 			return "", errors.New("isn't an item")
 		}
 		if h.opQuotesCSV && strings.ContainsAny(password, "\",") {

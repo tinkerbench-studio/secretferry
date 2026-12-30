@@ -20,7 +20,9 @@
 <p>Neither Cloudflare nor GitHub returns a stored value, to anyone, so <strong>the only copy of a key is the one made
 before it is sent</strong>. <code>provision</code> and <code>set --auto-generate</code> save the key in
 1Password and read it back before they write to Cloudflare or GitHub. A plain <code>set</code> or <code>rotate</code>
-makes no copy: keep your own.</p>
+makes no copy: keep your own. The one exception is a value that <code>--source 1password</code>
+<a href="getting-started.html#missing">asks for because the vault has no item</a>: it is saved there and read
+back before it is sent.</p>
 <h2 id="paths"><a href="#paths">Where a value goes</a></h2>
 <ul>
 <li>It is read from the chosen source (a prompt, standard input or the 1Password item) and goes to

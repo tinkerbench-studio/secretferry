@@ -313,31 +313,28 @@ func chooseSource(cfg *config.Config, opts *options) string {
 	return cfg.Source
 }
 
-// obtain returns the value to write, from the source the command line or configuration chose.
-// absent is set, in place of a value, when the source had none to give: a blank answer or blank
-// standard input, or no 1Password item. It holds the message to show if nothing is made instead.
-func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name string) (raw string, absent error, err error) {
+// given is what the chosen source came to.
+type given struct {
+	raw string
+	// absent is set, in place of a value, when the source had none to give: a blank answer or blank
+	// standard input, or no 1Password item. It holds the message to show if nothing is made instead.
+	absent error
+	// saved says that this run saved the value, typed at the prompt, as its 1Password item. It is
+	// empty when it did not.
+	saved string
+}
+
+// obtain returns the value to write to dest, from the source the command line or configuration chose.
+func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name string, dest destination) (given, error) {
 	switch chooseSource(cfg, opts) {
 	case config.SourceOnePassword:
-		vault, err := vaultClient(env, cfg)
-		if err != nil {
-			return "", nil, err
-		}
-		title := cfg.ItemTitle(name)
-		password, found, err := vault.Get(title)
-		if err != nil {
-			return "", nil, err
-		}
-		if !found {
-			return "", ferry.Errorf("1Password has no item '%s' in the %s vault, or `op` is not signed in.", title, vault.Vault), nil
-		}
-		return blankIsAbsent(password)
+		return fromItem(env, cfg, kind, name, dest)
 	case config.SourceStdin:
 		raw, err := prompt.ReadStdin(env.Stdin, env.Stderr)
 		if err != nil {
-			return "", nil, err
+			return given{}, err
 		}
-		return blankIsAbsent(raw)
+		return blankIsAbsent(raw), nil
 	default:
 		hint := ""
 		if opts.autoGenerate && kind.Generate != "" && cfg.OnePassword.Vault != "" {
@@ -346,10 +343,74 @@ func obtain(env Env, cfg *config.Config, opts *options, kind *config.Kind, name 
 		offerCreatePage(env, kind)
 		raw, err := readValue(env, fmt.Sprintf("Value for %s (typed characters are not shown%s): ", printable(name), hint))
 		if err != nil {
-			return "", nil, err
+			return given{}, err
 		}
-		return blankIsAbsent(raw)
+		return blankIsAbsent(raw), nil
 	}
+}
+
+// fromItem is obtain for the 1password source. An item that is there is used as it is and never
+// changed. When the vault has none and the secret has no generate form, a person at a terminal is
+// asked for the value, which is saved as the item and read back before the caller writes anything.
+func fromItem(env Env, cfg *config.Config, kind *config.Kind, name string, dest destination) (given, error) {
+	vault, err := vaultClient(env, cfg)
+	if err != nil {
+		return given{}, err
+	}
+	title := cfg.ItemTitle(name)
+	password, found, err := vault.Get(title)
+	if err != nil {
+		return given{}, err
+	}
+	if found {
+		return blankIsAbsent(password), nil
+	}
+	// A failed read does not say why, so the vault is listed: only a list without the title means
+	// there is no item, and only then is one offered, so that a second is never made.
+	there, err := vault.Has(title)
+	if err != nil {
+		return given{}, err
+	}
+	if there {
+		return given{}, ferry.Errorf("The %s vault has an item '%s', but `op` could not read its password: it may have no password field, or more than one item may have that title.", vault.Vault, title)
+	}
+	missing := fmt.Sprintf("1Password has no item '%s' in the %s vault.", title, vault.Vault)
+	if kind.Generate != "" {
+		return given{absent: ferry.Errorf("%s", missing)}, nil
+	}
+	if env.StdinIsTerminal == nil || !env.StdinIsTerminal() {
+		return given{absent: ferry.Errorf("%s Run this at a terminal to be asked for the value and have it saved there.", missing)}, nil
+	}
+
+	offerCreatePage(env, kind)
+	raw, err := readValue(env, fmt.Sprintf("%s\nValue for %s, to save as that item (typed characters are not shown; Enter to stop): ", printable(missing), printable(name)))
+	if err != nil {
+		return given{}, err
+	}
+	if strings.TrimSpace(raw) == "" {
+		return given{absent: ferry.Errorf("%s No value was given, so nothing was saved.", missing)}, nil
+	}
+	// Refused before it is saved, so that a mistyped value does not become the copy.
+	v, err := checkedValue(raw, kind, dest.maxBytes())
+	if err != nil {
+		return given{}, err
+	}
+	notes := fmt.Sprintf("secretferry set --name %s --source 1password", name)
+	if err := vault.Create(title, v, notes); err != nil {
+		return given{}, err
+	}
+	if back, _, err := vault.Get(title); err != nil || back != v {
+		return given{}, ferry.Errorf("The 1Password copy does not match; stopped before %s. Correct or remove the item '%s' in the %s vault before running this again.", dest.holder(), title, vault.Vault)
+	}
+	return given{raw: v, saved: fmt.Sprintf("Saved the value as '%s' in the %s vault, then read it back.", title, vault.Vault)}, nil
+}
+
+// keptLine is for a write that failed after the value was saved in 1Password.
+func keptLine(saved string) []string {
+	if saved == "" {
+		return nil
+	}
+	return []string{saved + " The item is still there, and running this again uses it."}
 }
 
 // offerCreatePage sends the person who is about to be prompted to the page where the value is
@@ -371,11 +432,11 @@ func offerCreatePage(env Env, kind *config.Kind) {
 }
 
 // blankIsAbsent says a value that is only whitespace was not given.
-func blankIsAbsent(raw string) (string, error, error) {
+func blankIsAbsent(raw string) given {
 	if strings.TrimSpace(raw) == "" {
-		return "", ferry.Errorf("The value is empty."), nil
+		return given{absent: ferry.Errorf("The value is empty.")}
 	}
-	return raw, nil, nil
+	return given{raw: raw}
 }
 
 // backup is what finding or making a secret's 1Password copy came to.
@@ -442,31 +503,38 @@ func runSet(ctx context.Context, env Env, cfg *config.Config, opts *options) ([]
 	}
 
 	announce(env, cfg, name, dest)
-	raw, absent, err := obtain(env, cfg, opts, kind, name)
+	got, err := obtain(env, cfg, opts, kind, name, dest)
 	if err != nil {
 		return nil, err
 	}
 	var v string
 	var lines []string
 	switch {
-	case absent == nil:
+	case got.absent == nil:
 		// A value was given. It is used as it is or refused: never replaced by a made one.
-		if v, err = checkedValue(raw, kind, dest.maxBytes()); err != nil {
+		if v, err = checkedValue(got.raw, kind, dest.maxBytes()); err != nil {
 			return nil, err
 		}
 		lines = []string{
 			setLine(name, dest),
 			dest.holder() + " does not show a value again, to anyone, so the only copy is the one you made before this ran (a password manager, or the file it was read from).",
 		}
+		if got.saved != "" {
+			lines = []string{
+				got.saved,
+				setLine(name, dest),
+				dest.holder() + " does not show a value again, to anyone, so that 1Password item is the copy.",
+			}
+		}
 	case !opts.autoGenerate:
-		return nil, absent
+		return nil, got.absent
 	default:
 		if v, lines, err = autoGenerated(env, cfg, kind, name, dest); err != nil {
 			return nil, err
 		}
 	}
 	if err := dest.create(ctx, v); err != nil {
-		return nil, err
+		return keptLine(got.saved), err
 	}
 	return lines, nil
 }
@@ -548,28 +616,34 @@ func runRotate(ctx context.Context, env Env, cfg *config.Config, opts *options) 
 		return nil, ferry.Errorf("%s is not set yet. To create it, use set.", name)
 	}
 	announce(env, cfg, name, dest)
-	v, err := finalValue(env, cfg, opts, kind, name, dest.maxBytes())
+	v, saved, err := finalValue(env, cfg, opts, kind, name, dest)
 	if err != nil {
 		return nil, err
 	}
 	if err := dest.replace(ctx, v); err != nil {
-		return nil, err
+		return keptLine(saved), err
 	}
-	return []string{
+	var lines []string
+	if saved != "" {
+		lines = append(lines, saved)
+	}
+	return append(lines,
 		fmt.Sprintf("Rotated %s.", name),
 		"The old value is replaced in place and cannot be read back: anything that depended on it stays unreadable unless the old value was kept.",
-	}, nil
+	), nil
 }
 
-func finalValue(env Env, cfg *config.Config, opts *options, kind *config.Kind, name string, maxBytes int) (string, error) {
-	raw, absent, err := obtain(env, cfg, opts, kind, name)
+// finalValue is rotate's value: one that was given, and accepted. saved is as in given.
+func finalValue(env Env, cfg *config.Config, opts *options, kind *config.Kind, name string, dest destination) (v, saved string, err error) {
+	got, err := obtain(env, cfg, opts, kind, name, dest)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	if absent != nil {
-		return "", absent
+	if got.absent != nil {
+		return "", "", got.absent
 	}
-	return checkedValue(raw, kind, maxBytes)
+	v, err = checkedValue(got.raw, kind, dest.maxBytes())
+	return v, got.saved, err
 }
 
 // checkedValue is a value as given, once it is known to fit the store and the kind's rule.

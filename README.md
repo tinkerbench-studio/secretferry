@@ -244,7 +244,7 @@ secretferry provision --secret signing-key
 # Or set a value you already have. --source says where it is read from:
 #   prompt    (the default) a prompt that shows nothing on a terminal, else standard input
 #   stdin     standard input to the end, even on a terminal
-#   1password the item the configuration names
+#   1password the item the configuration names (see below for one that is not there yet)
 secretferry set --name acme-sandbox-01-signing-key
 secretferry set --name acme-sandbox-01-signing-key < key.txt
 secretferry set --secret signing-key --param env=sandbox-01 --source 1password
@@ -271,6 +271,28 @@ Configuration: /work/acme/secretferry.json
 
 For a secret with no `target` the destination is `Cloudflare Secrets Store`. With the value on
 standard input or in 1Password nothing waits for you: the lines are a record of where it went.
+
+### A value that is not in 1Password yet
+
+Some values cannot be made by secretferry, such as a key a vendor issues or an address template: the
+secret has no `generate` form. With `--source 1password` (or `"source": "1password"`), if the vault
+has no item for such a secret and you are at a terminal, `set` and `rotate` ask for the value at the
+hidden prompt, **save it as that item, read it back, and only then write the target**. This needs a
+release later than v0.4.3.
+
+- A blank answer stops the run. A value the secret's rule rejects is refused before it is saved.
+- Without a terminal the run fails and saves nothing.
+- If writing the target fails after the item is saved, the item stays, and running the command again
+  uses it.
+- `provision` and `deploy-key` do not ask. A secret with a `generate` form is not asked for either:
+  make it with `--auto-generate` or `provision`.
+- An item is offered only when `op` can list the vault and no item there has that title. If `op`
+  cannot list it (not signed in, or no such vault), or the item is there but its password cannot be
+  read, the run stops and says which.
+
+**`rotate` never changes an item that is there.** The new value is the one the item holds, and nothing
+is asked for, so put the new value in the item first. To be asked for it instead, rename or archive
+the item: the old value stays in it, and the new one is saved as a new item.
 
 ### `set --auto-generate`
 
@@ -553,6 +575,9 @@ so there is no option for it:
   whether the API echoes it as typed or JSON-escaped;
 - the value is passed to `op` on standard input, never as an argument;
 - `list` and `check` print names, never values (there are none to show).
+
+When `set` or `rotate` [asks for a value 1Password does not have](#a-value-that-is-not-in-1password-yet),
+it is saved there and read back before it is sent, too.
 
 `rotate` replaces a value that cannot be read back, so it needs `--confirm <name>` and says what
 that kind of secret loses.

@@ -66,9 +66,9 @@ type Client struct {
 	Run   Runner
 }
 
-// Get returns the password of the item with this title. ok is false when there
-// is no such item or `op` is not signed in; err is set only when `op` cannot be
-// run at all.
+// Get returns the password of the item with this title. ok is false when `op`
+// did not give one, whatever the reason (Has tells them apart); err is set only
+// when `op` cannot be run at all.
 func (c *Client) Get(title string) (password string, ok bool, err error) {
 	out, runErr := c.Run([]string{"item", "get", title, "--vault", c.Vault, "--fields", "label=password", "--reveal"}, "")
 	if runErr != nil {
@@ -78,6 +78,34 @@ func (c *Client) Get(title string) (password string, ok bool, err error) {
 		return "", false, nil
 	}
 	return unquote(strings.TrimSuffix(strings.TrimSuffix(out, "\n"), "\r")), true, nil
+}
+
+// Has says whether the vault has an item of any category with this title, without regard to
+// case, as `op` finds one. An error means the vault could not be listed, so that a failure to
+// look is never taken for an absent item.
+func (c *Client) Has(title string) (bool, error) {
+	out, runErr := c.Run([]string{"item", "list", "--vault", c.Vault, "--format", "json"}, "")
+	if runErr != nil {
+		if errors.Is(runErr, ErrNotInstalled) {
+			return false, runErr
+		}
+		return false, ferry.Errorf("The 1Password CLI could not list the items in the %s vault: `op` is not signed in, or there is no such vault that it can read.", c.Vault)
+	}
+	var items []struct {
+		Title string `json:"title"`
+	}
+	// op prints nothing, not [], for some empty lists.
+	if strings.TrimSpace(out) != "" {
+		if err := json.Unmarshal([]byte(out), &items); err != nil {
+			return false, ferry.Errorf("The 1Password CLI's list of items is not the JSON expected.")
+		}
+	}
+	for _, item := range items {
+		if strings.EqualFold(item.Title, title) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // unquote undoes the quoting `op item get --fields` puts round a value that holds a comma or a
@@ -117,7 +145,7 @@ func (c *Client) Create(title, password, notes string) error {
 		if errors.Is(err, ErrNotInstalled) {
 			return err
 		}
-		return ferry.Errorf("The 1Password CLI could not save the item: is `op` signed in?")
+		return ferry.Errorf("The 1Password CLI could not save the item: is `op` signed in, with write access to the vault?")
 	}
 	return nil
 }
