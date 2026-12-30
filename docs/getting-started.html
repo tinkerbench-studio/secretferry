@@ -61,6 +61,8 @@ prompt, <strong>save it as that item, read it back, and only then write the targ
 release later than v0.4.3.</p>
 <ul>
 <li>A blank answer stops the run. A value the secret's rule rejects is refused before it is saved.</li>
+<li>If an item with that title appears while you are answering, nothing is saved and the run stops; run it again
+to use that item.</li>
 <li>Without a terminal the run fails and saves nothing.</li>
 <li>If writing the target fails after the item is saved, running the command again uses the item.</li>
 <li><code>provision</code> and <code>deploy-key</code> do not ask, and a secret with a <code>generate</code> form

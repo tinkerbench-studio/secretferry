@@ -61,7 +61,7 @@ func TestSetOffersToMakeAMissingItemAndReadsItBackBeforeWriting(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, h.stderr.String())
 	}
 	// Looked for, listed, saved and read back, all before the target is written to.
-	if want := []string{"get", "list", "create", "get"}; !slices.Equal(opCallsAtWrite, want) {
+	if want := []string{"get", "list", "list", "create", "get"}; !slices.Equal(opCallsAtWrite, want) {
 		t.Errorf("op calls before the write = %v, want %v", opCallsAtWrite, want)
 	}
 	stored, ok := h.api.Inspect(vendorKey)
@@ -221,6 +221,31 @@ func TestAFailedWriteSaysTheItemWasSaved(t *testing.T) {
 			}
 			if !strings.Contains(h.stdout.String(), "The item is still there, and running this again uses it.") {
 				t.Errorf("stdout = %q", h.stdout.String())
+			}
+			h.assertNeverShown(vendorValue)
+		})
+	}
+}
+
+// The item can turn up while the prompt is open: another run, or the person saving it by hand.
+func TestNoSecondItemIsMadeWhenOneAppearsDuringThePrompt(t *testing.T) {
+	for name, command := range map[string]func(h *harness) int{"set": (*harness).setVendor, "rotate": (*harness).rotateVendor} {
+		t.Run(name, func(t *testing.T) {
+			h := personAt(t, vendorValue)
+			if name == "rotate" {
+				h.api.Seed(vendorKey, "old")
+			}
+			h.env.ReadValue = func(string) (string, error) {
+				h.items[vendorItem] = "saved-by-someone-else"
+				return vendorValue, nil
+			}
+			if code := command(h); code != 1 {
+				t.Fatalf("exit %d", code)
+			}
+			h.assertStderr("added while the value was asked for, so nothing was saved")
+			h.nothingMade()
+			if h.items[vendorItem] != "saved-by-someone-else" {
+				t.Errorf("the item was changed")
 			}
 			h.assertNeverShown(vendorValue)
 		})

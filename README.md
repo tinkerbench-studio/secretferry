@@ -281,6 +281,8 @@ hidden prompt, **save it as that item, read it back, and only then write the tar
 release later than v0.4.3.
 
 - A blank answer stops the run. A value the secret's rule rejects is refused before it is saved.
+- The vault is listed again after you answer. If an item with that title has appeared meanwhile,
+  nothing is saved and the run stops; run it again to use that item.
 - Without a terminal the run fails and saves nothing.
 - If writing the target fails after the item is saved, the item stays, and running the command again
   uses it.

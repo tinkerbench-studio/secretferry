@@ -386,6 +386,14 @@ func fromItem(env Env, cfg *config.Config, kind *config.Kind, name string, dest 
 	if err != nil {
 		return given{}, err
 	}
+	// The prompt can stay open for minutes, so the vault is listed again before saving.
+	there, err := vault.Has(title)
+	if err != nil {
+		return given{}, err
+	}
+	if there {
+		return given{}, ferry.Errorf("The %s vault now has an item '%s', added while the value was asked for, so nothing was saved. Run this again to use that item.", vault.Vault, title)
+	}
 	notes := fmt.Sprintf("secretferry set --name %s --source 1password", name)
 	if err := vault.Create(title, v, notes); err != nil {
 		return given{}, err
