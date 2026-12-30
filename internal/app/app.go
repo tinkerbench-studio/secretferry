@@ -358,21 +358,12 @@ func fromItem(env Env, cfg *config.Config, kind *config.Kind, name string, dest 
 		return given{}, err
 	}
 	title := cfg.ItemTitle(name)
-	password, found, err := vault.Get(title)
+	password, found, err := readItem(vault, title)
 	if err != nil {
 		return given{}, err
 	}
 	if found {
 		return blankIsAbsent(password), nil
-	}
-	// A failed read does not say why, so the vault is listed: only a list without the title means
-	// there is no item, and only then is one offered, so that a second is never made.
-	there, err := vault.Has(title)
-	if err != nil {
-		return given{}, err
-	}
-	if there {
-		return given{}, ferry.Errorf("The %s vault has an item '%s', but `op` could not read its password: it may have no password field, or more than one item may have that title.", vault.Vault, title)
 	}
 	missing := fmt.Sprintf("1Password has no item '%s' in the %s vault.", title, vault.Vault)
 	if kind.Generate != "" {
@@ -403,6 +394,24 @@ func fromItem(env Env, cfg *config.Config, kind *config.Kind, name string, dest 
 		return given{}, ferry.Errorf("The 1Password copy does not match; stopped before %s. Correct or remove the item '%s' in the %s vault before running this again.", dest.holder(), title, vault.Vault)
 	}
 	return given{raw: v, saved: fmt.Sprintf("Saved the value as '%s' in the %s vault, then read it back.", title, vault.Vault)}, nil
+}
+
+// readItem is vault.Get for a caller that makes an item when there is none. A failed read does not
+// say why, so the vault is then listed: found is false, with no error, only when the list has no
+// such title, so that a second item is never made.
+func readItem(vault *onepassword.Client, title string) (password string, found bool, err error) {
+	password, found, err = vault.Get(title)
+	if err != nil || found {
+		return password, found, err
+	}
+	there, err := vault.Has(title)
+	if err != nil {
+		return "", false, err
+	}
+	if there {
+		return "", false, ferry.Errorf("The %s vault has an item '%s', but `op` could not read its password: it may have no password field, or more than one item may have that title.", vault.Vault, title)
+	}
+	return "", false, nil
 }
 
 // keptLine is for a write that failed after the value was saved in 1Password.
@@ -458,7 +467,7 @@ func backedUpValue(env Env, cfg *config.Config, vault *onepassword.Client, kind 
 	}
 	title := cfg.ItemTitle(name)
 
-	v, found, err := vault.Get(title)
+	v, found, err := readItem(vault, title)
 	if err != nil {
 		return backup{}, err
 	}

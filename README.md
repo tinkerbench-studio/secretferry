@@ -288,7 +288,8 @@ release later than v0.4.3.
   make it with `--auto-generate` or `provision`.
 - An item is offered only when `op` can list the vault and no item there has that title. If `op`
   cannot list it (not signed in, or no such vault), or the item is there but its password cannot be
-  read, the run stops and says which.
+  read, the run stops and says which. `--auto-generate` and `provision` look the same way before
+  they save a value they made.
 
 **`rotate` never changes an item that is there.** The new value is the one the item holds, and nothing
 is asked for, so put the new value in the item first. To be asked for it instead, rename or archive

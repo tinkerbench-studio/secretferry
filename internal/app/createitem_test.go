@@ -227,6 +227,32 @@ func TestAFailedWriteSaysTheItemWasSaved(t *testing.T) {
 	}
 }
 
+// The commands that make a value look the same way before they save one.
+func TestNoValueIsMadeForAnItemThatCannotBeLookedForOrRead(t *testing.T) {
+	for command, args := range map[string][]string{
+		"provision":           {"provision", "--name", signingA},
+		"set --auto-generate": {"set", "--name", signingA, "--auto-generate"},
+	} {
+		for name, c := range map[string]struct {
+			arrange func(h *harness)
+			want    string
+		}{
+			"cannot be read":   {func(h *harness) { h.items[signingItem] = signingValue; h.opUnreadable = true }, "could not read its password"},
+			"cannot be listed": {func(h *harness) { h.opSignedOut = true }, "could not list the items in the Acme vault"},
+		} {
+			t.Run(command+"/"+name, func(t *testing.T) {
+				h := newHarness(t, testfake.Options{})
+				c.arrange(h)
+				if code := h.run(args...); code != 1 {
+					t.Fatalf("exit %d", code)
+				}
+				h.assertStderr(c.want)
+				h.nothingMade()
+			})
+		}
+	}
+}
+
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

@@ -66,7 +66,8 @@ release later than v0.4.3.</p>
 <li><code>provision</code> and <code>deploy-key</code> do not ask, and a secret with a <code>generate</code> form
 is not asked for.</li>
 <li>If <code>op</code> cannot list the vault (not signed in, or no such vault), or the item is there but cannot
-be read, the run stops and says which.</li>
+be read, the run stops and says which. <code>--auto-generate</code> and <code>provision</code> look the same way
+before they save a value they made.</li>
 </ul>
 <h2 id="auto"><a href="#auto">Let set make the value</a></h2>
 <div class="code"><pre><code>secretferry set --name acme-sandbox-01-signing-key --auto-generate</code></pre></div>
