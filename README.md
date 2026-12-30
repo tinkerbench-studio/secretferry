@@ -11,8 +11,8 @@ Dependabot secret** ([GitHub targets](#github-targets)), and new SSH deploy keys
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
 
 - a **source** is where a value is read from or backed up to (1Password, standard input, a prompt);
-- a **target** is where a value is written (Cloudflare Secrets Store, or a GitHub Actions
-  environment or Dependabot secret).
+- a **target** is where a value is written (Cloudflare Secrets Store, or a GitHub Actions or
+  Dependabot secret).
 
 It is one static binary with no runtime. Each project describes its own account, vault and
 naming convention in a `secretferry.json`; nothing project-specific is in the tool.

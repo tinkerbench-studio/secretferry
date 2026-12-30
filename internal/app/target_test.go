@@ -517,7 +517,11 @@ func TestSetAndRotateARepositorySecret(t *testing.T) {
 	}
 	assertNotSent(h, g, ghValue)
 
+	g.Log = nil
 	h.refused([]string{"is already set", "use rotate"}, "set", "--name", repoName)
+	if len(g.Log) != 0 {
+		t.Errorf("writes: %v", g.Log)
+	}
 	g.Actions["PLAN_TOKEN"], g.Log = "old", nil
 	h.refused([]string{"--confirm " + repoName}, "rotate", "--name", repoName)
 	if len(g.Log) != 0 || g.Actions["PLAN_TOKEN"] != "old" {
@@ -549,13 +553,14 @@ func TestProvisionARepositorySecretFrom1Password(t *testing.T) {
 	assertNotSent(h, g, ghValue)
 }
 
-// An environment's secret of the same name is another secret, listed and checked apart.
+// The repository's secrets are listed and checked apart from an environment's and Dependabot's.
 func TestListAndCheckRepositorySecrets(t *testing.T) {
-	h, g := targetHarness(t, `{"secrets": [`+repoEntry+`,`+envEntry+`],
+	h, g := targetHarness(t, `{"secrets": [`+repoEntry+`,`+envEntry+`,`+depEntry+`],
 	  "deployKeys": [{"name": "release", "repository": "acme/widgets", "environment": "release", "secret": "RELEASE_DEPLOY_KEY"}]}`)
-	g.Actions["PLAN_TOKEN"] = ghValue
+	g.Actions["PLAN_TOKEN"], g.Dependabot[depSecret] = ghValue, ghValue
 	out := h.ok("list")
-	want := "GitHub Actions repository secrets of acme/widgets:\n  PLAN_TOKEN\nGitHub secrets of the release environment of acme/widgets:\n  (none)\n"
+	want := "GitHub Actions repository secrets of acme/widgets:\n  PLAN_TOKEN\nGitHub secrets of the release environment of acme/widgets:\n  (none)\n" +
+		"GitHub Dependabot secrets of acme/widgets:\n  PACKAGES_TOKEN\n"
 	if out != want {
 		t.Errorf("stdout %q", out)
 	}
