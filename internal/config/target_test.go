@@ -66,6 +66,7 @@ func TestATargetIsRefused(t *testing.T) {
 		"a GITHUB_ name":                {"dependabot", map[string]any{"secret": "GITHUB_TOKEN"}, prefix},
 		"a github_ name":                {"actions", map[string]any{"secret": "github_token"}, prefix},
 		"an environment written empty":  {"actions", map[string]any{"environment": ""}, "leave it out for a repository secret"},
+		"an environment written null":   {"actions", map[string]any{"environment": json.RawMessage("null")}, "leave it out for a repository secret"},
 		"an empty one for dependabot":   {"dependabot", map[string]any{"environment": ""}, "target.environment is only for the actions store"},
 		"an environment of dots":        {"actions", map[string]any{"environment": ".."}, environ},
 		"an environment for dependabot": {"dependabot", map[string]any{"environment": "release"}, "target.environment is only for the actions store"},

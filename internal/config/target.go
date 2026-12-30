@@ -43,27 +43,43 @@ type Target struct {
 	// The page that makes such a token is built from them, in place of a createUrl.
 	Scopes []string `json:"scopes"`
 
-	// emptyEnvironment records an "environment" written as "", which is refused: a repository
-	// secret is asked for only by leaving the field out.
+	// emptyEnvironment and nullEnvironment record an "environment" written as "" or null. A
+	// repository secret is asked for only by leaving the field out, so both are refused.
 	emptyEnvironment bool
+	nullEnvironment  bool
 }
 
-// UnmarshalJSON tells an environment written as "" from one left out. Unknown fields are
-// refused, as everywhere in the file.
+// plainTarget is Target without its UnmarshalJSON, and targetFile is a target as the file
+// writes it: a raw environment keeps null apart from a field left out.
+type (
+	plainTarget Target
+	targetFile  struct {
+		*plainTarget
+		Environment json.RawMessage `json:"environment"`
+	}
+)
+
+// UnmarshalJSON tells an environment written as "" or null from one left out. Unknown fields
+// are refused, as everywhere in the file.
 func (t *Target) UnmarshalJSON(data []byte) error {
-	type plain Target
-	in := struct {
-		*plain
-		Environment *string `json:"environment"`
-	}{plain: (*plain)(t)}
+	in := targetFile{plainTarget: (*plainTarget)(t)}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&in); err != nil {
 		return err
 	}
-	if in.Environment != nil {
-		t.Environment, t.emptyEnvironment = *in.Environment, *in.Environment == ""
+	if in.Environment == nil {
+		return nil
 	}
+	var environment *string
+	if err := json.Unmarshal(in.Environment, &environment); err != nil {
+		return err
+	}
+	if environment == nil {
+		t.nullEnvironment = true
+		return nil
+	}
+	t.Environment, t.emptyEnvironment = *environment, *environment == ""
 	return nil
 }
 
@@ -95,7 +111,7 @@ func (t *Target) validate() error {
 		return ferry.Errorf("target.store must be one of %s", strings.Join(GitHubStores, ", "))
 	case t.Store != StoreActions && (t.Environment != "" || t.emptyEnvironment):
 		return ferry.Errorf("target.environment is only for the %s store", StoreActions)
-	case t.emptyEnvironment || t.Environment != "" && !validEnvironment(t.Environment):
+	case t.emptyEnvironment || t.Store == StoreActions && t.nullEnvironment || t.Environment != "" && !validEnvironment(t.Environment):
 		return ferry.Errorf("target.environment must name a GitHub Actions environment; leave it out for a repository secret")
 	case t.Secret == "":
 		return ferry.Errorf("target.secret, the secret's name on GitHub, is required")

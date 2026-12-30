@@ -394,6 +394,13 @@ most 48 KB. The token comes from `GH_TOKEN`, `GITHUB_TOKEN` or the
 the repository permission *Environments* (`actions` with an `environment`), *Secrets* (`actions` without
 one) or *Dependabot secrets* (`dependabot`), read and write (read is enough for `list` and `check`).
 
+`list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
+the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry
+with a target, such as a copy left behind by moving it to GitHub. Secrets Store is not
+asked when every secret has a target, so delete such a copy yourself after moving the last one.
+
+GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.
+
 ### Repository secrets
 
 An `actions` target with no `environment` is a secret of the repository itself, which a job that
@@ -404,18 +411,11 @@ runs outside any environment can read:
 ```
 
 Every workflow job that GitHub gives the repository's secrets can read it, so use an environment
-where only some jobs should. Leave `environment` out altogether: `""` is refused. The destination
-printed before the value is read says `no environment (a repository secret)`. A repository secret
+where only some jobs should. Leave `environment` out altogether: `""` and `null` are refused. The
+destination printed before the value is read says `no environment (a repository secret)`. A repository secret
 and an environment's secret of the same name are two secrets, and a job in that environment gets
 the environment's. Organisation secrets are not supported. Repository secrets need a release later
 than v0.4.2.
-
-`list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
-the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry
-with a target, such as a copy left behind by moving it to GitHub. Secrets Store is not
-asked when every secret has a target, so delete such a copy yourself after moving the last one.
-
-GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.
 
 ## GitHub deploy keys
 
