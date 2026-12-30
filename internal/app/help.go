@@ -101,6 +101,24 @@ var commandDocs = []commandDoc{
 		},
 	},
 	{
+		name:    "run",
+		summary: "Run a command with secrets from 1Password in its environment.",
+		usage:   []string{"secretferry run --name <name> [--name <name> ...] -- <command> [<argument> ...]"},
+		flags: []flagDoc{
+			docConfig,
+			{"name", "name", "A secret whose target.type is env. Repeat to give the command several."},
+		},
+		notes: []string{
+			"For secrets a command on this machine uses, such as a Terraform provider's token. Each value is read from the secret's 1Password item and given to the command, and to nothing else, in the environment variable its target names, so it is not typed into the shell, an argument or a file. The command keeps this terminal, and its exit status is secretferry's.",
+			"If the vault has no item, a person at a terminal is asked for the value, which is saved as the item and read back before the command starts. To change a value, edit its item.",
+			"The command and whatever it starts can read the variable, and can print it: run only what you would trust with the value. Which secrets are given, as what, and the configuration file that says so are printed to standard error first.",
+			"Needs onePassword.vault in the configuration and the 1Password CLI (op) signed in.",
+		},
+		examples: []string{
+			"secretferry run --name acme-access-token -- terraform plan",
+		},
+	},
+	{
 		name:    "list",
 		summary: "List the secrets in the store: names only, sorted.",
 		usage:   []string{"secretferry list"},
@@ -344,12 +362,12 @@ func configHelp() string {
 func overview() string {
 	var b strings.Builder
 	b.WriteString("secretferry moves a secret from where it is kept (1Password) to where it is used\n")
-	b.WriteString("(Cloudflare Secrets Store, or a GitHub Actions or Dependabot secret), without the\n")
+	b.WriteString("(Cloudflare Secrets Store, a GitHub Actions or Dependabot secret, or a command), without the\n")
 	b.WriteString("value ever being an argument, a log line or an error message. It also makes SSH\n")
 	b.WriteString("deploy keys for GitHub Actions.\n\n")
 	b.WriteString("Usage:\n  secretferry <command> [options]\n\nCommands:\n")
 	rows := [][2]string{}
-	for _, name := range []string{"set", "rotate", "list", "check", "provision", "deploy-key"} {
+	for _, name := range []string{"set", "rotate", "run", "list", "check", "provision", "deploy-key"} {
 		d, _ := docFor(name)
 		rows = append(rows, [2]string{name, d.summary})
 	}

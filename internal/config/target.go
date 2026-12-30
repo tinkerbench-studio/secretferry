@@ -11,9 +11,13 @@ import (
 	"github.com/tinkerbench-studio/secretferry/internal/ferry"
 )
 
-// TargetGitHub is the one target type a secret can name. A secret with no target goes to
-// Cloudflare Secrets Store.
-const TargetGitHub = "github"
+// The target types a secret can name. A secret with no target goes to Cloudflare Secrets Store.
+const (
+	// TargetGitHub writes the secret to GitHub.
+	TargetGitHub = "github"
+	// TargetEnv writes it nowhere: `run` gives it to a command as an environment variable.
+	TargetEnv = "env"
+)
 
 // The places on GitHub a secret can go.
 const (
@@ -26,9 +30,9 @@ const (
 // GitHubStores lists every GitHub store, for messages.
 var GitHubStores = []string{StoreActions, StoreDependabot}
 
-// Target is where a secret is written when that is not Cloudflare.
+// Target is where a secret goes when that is not Cloudflare.
 type Target struct {
-	// Type is TargetGitHub.
+	// Type is TargetGitHub or TargetEnv.
 	Type string `json:"type"`
 	// Repository is "owner/name".
 	Repository string `json:"repository"`
@@ -42,6 +46,8 @@ type Target struct {
 	// Scopes are the scopes of the classic personal access token that is the secret's value.
 	// The page that makes such a token is built from them, in place of a createUrl.
 	Scopes []string `json:"scopes"`
+	// Variable is the environment variable a command is given the value in, for TargetEnv only.
+	Variable string `json:"variable"`
 
 	// emptyEnvironment and nullEnvironment record an "environment" written as "" or null. A
 	// repository secret is asked for only by leaving the field out, so both are refused.
@@ -103,8 +109,12 @@ func (k *Kind) CreatePage() string {
 
 func (t *Target) validate() error {
 	switch {
+	case t.Type == TargetEnv:
+		return t.validateEnv()
 	case t.Type != TargetGitHub:
-		return ferry.Errorf("target.type must be %q; leave target out for Cloudflare Secrets Store", TargetGitHub)
+		return ferry.Errorf("target.type must be %q or %q; leave target out for Cloudflare Secrets Store", TargetGitHub, TargetEnv)
+	case t.Variable != "":
+		return ferry.Errorf("target.variable is only for the %s type", TargetEnv)
 	case !validRepository(t.Repository):
 		return ferry.Errorf("target.repository must be owner/name")
 	case !slices.Contains(GitHubStores, t.Store):
@@ -127,6 +137,17 @@ func (t *Target) validate() error {
 	return nil
 }
 
+func (t *Target) validateEnv() error {
+	switch {
+	case t.Repository != "" || t.Store != "" || t.Secret != "" || t.Scopes != nil ||
+		t.Environment != "" || t.emptyEnvironment || t.nullEnvironment:
+		return ferry.Errorf("a target of type %s has only a variable", TargetEnv)
+	case !secretNameRe.MatchString(t.Variable):
+		return ferry.Errorf("target.variable must be upper-case letters, digits and underscores, not starting with a digit")
+	}
+	return nil
+}
+
 // checkDestinations refuses two entries, secrets or deploy keys, that set one GitHub secret.
 func (c *Config) checkDestinations() error {
 	seen := map[string]string{}
@@ -135,7 +156,7 @@ func (c *Config) checkDestinations() error {
 	}
 	for _, k := range c.Kinds {
 		t := k.Target
-		if t == nil {
+		if t == nil || t.Type != TargetGitHub {
 			continue
 		}
 		key := destinationKey(t.Repository, t.Store, t.Environment, t.Secret)

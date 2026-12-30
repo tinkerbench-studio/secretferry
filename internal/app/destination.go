@@ -130,6 +130,9 @@ func (t *targets) open(ctx context.Context, name string) (destination, error) {
 		}
 		return &cloudflareSecret{store: store, name: name}, nil
 	}
+	if kind.Target.Type == config.TargetEnv {
+		return nil, ferry.Errorf("%s is written nowhere: `secretferry run` gives it to a command from its 1Password item. To change its value, edit that item.", name)
+	}
 	store, err := t.githubStore(*kind.Target)
 	if err != nil {
 		return nil, err
@@ -204,7 +207,7 @@ func githubListings(cfg *config.Config) []githubListing {
 		return strings.EqualFold(a.Repository, repository) && a.Store == store && strings.EqualFold(a.Environment, environment)
 	}
 	for _, k := range cfg.Kinds {
-		if k.Target == nil {
+		if k.Target == nil || k.Target.Type != config.TargetGitHub {
 			continue
 		}
 		i := slices.IndexFunc(listings, func(l githubListing) bool {

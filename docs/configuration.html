@@ -42,6 +42,29 @@ started without <code>CLOUDFLARE_API_TOKEN</code>, <code>CF_API_TOKEN</code>, <c
 Ctrl-C at the prompt does not reach it. If no browser opens (on Linux and other Unix systems
 that needs <code>DISPLAY</code> or <code>WAYLAND_DISPLAY</code>), open the printed address yourself; the run goes on.
 The address is printed and saved in the file, so put nothing secret in it.</p>
+<h2 id="command"><a href="#command">Secrets for a command</a></h2>
+<div class="note"><code>run</code> needs a release later than v0.4.4. <code>secretferry version</code> says which one you have.</div>
+<p>Some secrets are used by a command on your own machine, such as a Terraform provider's token. Give one a
+<code>target</code> of type <code>env</code>, naming the environment <code>variable</code>:</p>
+<div class="code"><pre><code>{
+  "onePassword": { "vault": "Acme" },
+  "secrets": [
+    {
+      "kind": "access-token",
+      "name": "acme-access-token",
+      "target": { "type": "env", "variable": "CLOUDFLARE_API_TOKEN" },
+      "value": { "rule": "printable" }
+    }
+  ]
+}</code></pre></div>
+<div class="code"><pre><code>secretferry run --name acme-access-token -- terraform plan</code></pre></div>
+<p>The value is what the secret's 1Password item holds, whatever <code>source</code> says, so it is not typed into
+the shell, an argument or a file. With no item yet, <code>run</code> at a terminal asks for it, saves it and reads it
+back before the command starts. To change it, edit the item: <code>set</code>, <code>rotate</code> and
+<code>provision</code> refuse a secret with this target, and it has no <code>generate</code>. Repeat
+<code>--name</code> to give a command several. The command keeps the terminal and its exit status is
+secretferry's. It, and whatever it starts, can read the variable and print it, so run only what you would trust
+with the value. <a href="commands.html#run"><code>run</code></a> has the options.</p>
 <h2 id="naming"><a href="#naming">Naming conventions</a></h2>
 <p>The templates are the convention, and the tool enforces them: <code>set</code>, <code>rotate</code> and
 <code>provision</code> refuse a name no template produces, so a typo cannot write a secret under another

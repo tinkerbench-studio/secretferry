@@ -6,7 +6,8 @@ argument, a log line or an error message.
 **Documentation: <https://tinkerbench-studio.github.io/secretferry/>**
 
 Today that means **1Password → Cloudflare Secrets Store** or a **GitHub Actions or
-Dependabot secret** ([GitHub targets](#github-targets)), and new SSH deploy keys into
+Dependabot secret** ([GitHub targets](#github-targets)), **1Password → a command's
+environment** ([`run`](#secrets-for-a-command)), and new SSH deploy keys into
 **GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)). The tool is built around two plain
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
 
@@ -442,6 +443,37 @@ and an environment's secret of the same name are two secrets, and a job in that 
 the environment's. Organisation secrets are not supported. Repository secrets need a release later
 than v0.4.2.
 
+## Secrets for a command
+
+Some secrets are used by a command on your own machine, such as a Terraform provider's token. Give
+one a `target` of type `env`, naming the environment variable, and `run` hands it to the command:
+
+```json
+{
+  "onePassword": { "vault": "Acme" },
+  "secrets": [
+    {
+      "kind": "access-token",
+      "name": "acme-access-token",
+      "target": { "type": "env", "variable": "CLOUDFLARE_API_TOKEN" },
+      "value": { "rule": "printable" }
+    }
+  ]
+}
+```
+
+```sh
+secretferry run --name acme-access-token -- terraform plan
+```
+
+The value is what the secret's 1Password item holds, whatever `source` says, so it is not typed into
+the shell, an argument or a file. With no item yet, `run` at a terminal asks for it, saves it and
+reads it back before the command starts. To change it, edit the item: `set`, `rotate` and
+`provision` refuse a secret with this target, and it has no `generate`. Repeat `--name` to give a
+command several. The command keeps the terminal and its exit status is secretferry's. It, and
+whatever it starts, can read the variable and print it, so run only what you would trust with the
+value. Needs a release later than v0.4.4.
+
 ## GitHub deploy keys
 
 A workflow that pushes to its own repository can do it with a deploy key held in an environment
@@ -609,6 +641,7 @@ the `secrets[].target` fields under [GitHub targets](#github-targets).
 | `secrets[].generate` | `base64-32`, `base64url-32` or `p256-jwk`: how `provision` makes the key. Leave out for a key someone else issues. `add-secret --generate` |
 | `secrets[].defaults` | The values `provision` uses for a placeholder when `--param` gives none; one secret per combination. `add-secret --default <placeholder>=<value>`, once for each |
 | `secrets[].rotateWarning` | What replacing this secret loses, shown when `rotate` is not confirmed. `add-secret --rotate-warning` |
+| `secrets[].target` | Where the secret goes when not Cloudflare: [GitHub](#github-targets), or [a command](#secrets-for-a-command) as `{ "type": "env", "variable": "NAME" }`. By hand. |
 | `secrets[].createUrl` | The web page where a person makes the value, [opened before the prompt](#the-page-a-value-is-made-on). Any target. By hand. |
 
 ### The page a value is made on

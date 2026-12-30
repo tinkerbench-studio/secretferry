@@ -31,6 +31,8 @@ apart from a 1Password backup.</li>
 <li>Before <code>set</code> and <code>rotate</code> read it, they print the destination and the path of the
 <code>secretferry.json</code> that names it, to standard error.</li>
 <li>It is passed to <code>op</code> on standard input, never as an argument.</li>
+<li><a href="configuration.html#command"><code>run</code></a> gives it to the command you name, in that
+command's environment and no argument or file. The command and whatever it starts can read and print it.</li>
 <li><code>list</code> and <code>check</code> print names, never values.</li>
 <li>A deploy key's private half goes only into the Actions secret. Kept in 1Password, it is
 read from <code>op</code>'s output; <code>deploy-key --check</code> never asks for it.</li>

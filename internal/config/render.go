@@ -132,13 +132,18 @@ func renderSecret(s Secret) string {
 		"      " + jstr("name") + ": " + jstr(s.Name),
 	}
 	if t := s.Target; t != nil {
-		pairs := [][2]string{{"type", jstr(t.Type)}, {"repository", jstr(t.Repository)}, {"store", jstr(t.Store)}}
-		if t.Environment != "" {
-			pairs = append(pairs, [2]string{"environment", jstr(t.Environment)})
-		}
-		pairs = append(pairs, [2]string{"secret", jstr(t.Secret)})
-		if len(t.Scopes) > 0 {
-			pairs = append(pairs, [2]string{"scopes", jlist(t.Scopes)})
+		pairs := [][2]string{{"type", jstr(t.Type)}}
+		if t.Type == TargetEnv {
+			pairs = append(pairs, [2]string{"variable", jstr(t.Variable)})
+		} else {
+			pairs = append(pairs, [2]string{"repository", jstr(t.Repository)}, [2]string{"store", jstr(t.Store)})
+			if t.Environment != "" {
+				pairs = append(pairs, [2]string{"environment", jstr(t.Environment)})
+			}
+			pairs = append(pairs, [2]string{"secret", jstr(t.Secret)})
+			if len(t.Scopes) > 0 {
+				pairs = append(pairs, [2]string{"scopes", jlist(t.Scopes)})
+			}
 		}
 		fields = append(fields, "      "+jstr("target")+": "+inline(pairs...))
 	}

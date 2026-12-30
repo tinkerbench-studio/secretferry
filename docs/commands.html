@@ -17,10 +17,10 @@
 <h1>Commands</h1>
 <p class="lead">This is the text each command prints for <code>--help</code>. Help needs no configuration,
 token, network or 1Password.</p>
-<p class="jump"><a href="#set"><code>set</code></a> <a href="#rotate"><code>rotate</code></a> <a href="#provision"><code>provision</code></a> <a href="#list"><code>list</code></a> <a href="#check"><code>check</code></a> <a href="#deploy-key"><code>deploy-key</code></a> <a href="#config-init"><code>config init</code></a> <a href="#config-add-secret"><code>config add-secret</code></a> <a href="#config-validate"><code>config validate</code></a> <a href="#upgrade"><code>upgrade</code></a> <a href="#version"><code>version</code></a></p>
+<p class="jump"><a href="#set"><code>set</code></a> <a href="#rotate"><code>rotate</code></a> <a href="#provision"><code>provision</code></a> <a href="#run"><code>run</code></a> <a href="#list"><code>list</code></a> <a href="#check"><code>check</code></a> <a href="#deploy-key"><code>deploy-key</code></a> <a href="#config-init"><code>config init</code></a> <a href="#config-add-secret"><code>config add-secret</code></a> <a href="#config-validate"><code>config validate</code></a> <a href="#upgrade"><code>upgrade</code></a> <a href="#version"><code>version</code></a></p>
 <h2 id="overview"><a href="#overview">secretferry</a></h2>
 <div class="code"><pre><code>secretferry moves a secret from where it is kept (1Password) to where it is used
-(Cloudflare Secrets Store, or a GitHub Actions or Dependabot secret), without the
+(Cloudflare Secrets Store, a GitHub Actions or Dependabot secret, or a command), without the
 value ever being an argument, a log line or an error message. It also makes SSH
 deploy keys for GitHub Actions.
 
@@ -30,6 +30,7 @@ Usage:
 Commands:
   set        Set a new secret in Cloudflare Secrets Store, or on GitHub.
   rotate     Replace a secret's value for good.
+  run        Run a command with secrets from 1Password in its environment.
   list       List the secrets in the store: names only, sorted.
   check      Find secrets in a target that the configuration does not name.
   provision  Make keys, back each up in 1Password, check the copy reads back,
@@ -215,7 +216,39 @@ in.
 Examples:
   secretferry provision --secret signing-key
   secretferry provision --name acme-sandbox-01-signing-key
-  secretferry provision --secret wrapping-key --param env=sandbox-01 --param version=2</code></pre></div><h2 id="list"><a href="#list">list</a></h2><div class="code"><pre><code>List the secrets in the store: names only, sorted.
+  secretferry provision --secret wrapping-key --param env=sandbox-01 --param version=2</code></pre></div><h2 id="run"><a href="#run">run</a></h2><div class="code"><pre><code>Run a command with secrets from 1Password in its environment.
+
+Usage:
+  secretferry run --name &lt;name&gt; [--name &lt;name&gt; ...] -- &lt;command&gt; [&lt;argument&gt; ...]
+
+Options:
+  --config &lt;file&gt;  Use this configuration file instead of the nearest
+                   secretferry.json (looked for in the working directory, then
+                   each parent).
+  --name &lt;name&gt;    A secret whose target.type is env. Repeat to give the
+                   command several.
+  --help           Show this help.
+
+For secrets a command on this machine uses, such as a Terraform provider's
+token. Each value is read from the secret's 1Password item and given to the
+command, and to nothing else, in the environment variable its target names, so
+it is not typed into the shell, an argument or a file. The command keeps this
+terminal, and its exit status is secretferry's.
+
+If the vault has no item, a person at a terminal is asked for the value, which
+is saved as the item and read back before the command starts. To change a
+value, edit its item.
+
+The command and whatever it starts can read the variable, and can print it:
+run only what you would trust with the value. Which secrets are given, as
+what, and the configuration file that says so are printed to standard error
+first.
+
+Needs onePassword.vault in the configuration and the 1Password CLI (op) signed
+in.
+
+Examples:
+  secretferry run --name acme-access-token -- terraform plan</code></pre></div><h2 id="list"><a href="#list">list</a></h2><div class="code"><pre><code>List the secrets in the store: names only, sorted.
 
 Usage:
   secretferry list
