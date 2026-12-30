@@ -252,6 +252,10 @@ func (c *Config) validate() error {
 				return ferry.Errorf("secret %q: the name of a secret with a target has no {placeholder}; declare one secret for each place it goes", s.Kind)
 			}
 		}
+		// Nothing would ever make it: provision writes to a target, and this one is written nowhere.
+		if s.Generate != "" && s.Target != nil && s.Target.Type == TargetEnv {
+			return ferry.Errorf("secret %q: a secret with an %s target has no generate", s.Kind, TargetEnv)
+		}
 		if s.CreateURL != "" && s.Target != nil && s.Target.Scopes != nil {
 			return ferry.Errorf("secret %q: give createUrl or target.scopes, not both", s.Kind)
 		}

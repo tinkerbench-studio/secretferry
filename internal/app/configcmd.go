@@ -68,13 +68,22 @@ func runValidate(env Env, opts *options) ([]string, error) {
 		if k.Generate != "" {
 			generates = k.Generate
 		}
+		if k.Target != nil && k.Target.Type == config.TargetEnv {
+			generates = "no (a value is kept in its 1Password item)"
+		}
 		lines = append(lines,
 			"  "+k.Kind,
 			"    name:      "+k.Template.Form(),
 			"    value:     "+k.Rule.Spec(),
 			"    generates: "+generates,
 		)
-		if k.Target != nil {
+		switch {
+		case k.Target == nil:
+		case k.Target.Type == config.TargetEnv:
+			// Nothing provisions it, so there are no names to show.
+			lines = append(lines, "    target:    a command run by `secretferry run`, as "+k.Target.Variable)
+			continue
+		default:
 			lines = append(lines, "    target:    GitHub, "+(&githubSecret{target: *k.Target}).place())
 		}
 		if missing := k.MissingDefaults(); len(missing) > 0 {

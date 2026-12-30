@@ -23,7 +23,7 @@ func loadExample(t *testing.T) *Config {
 
 func TestTheExampleLoadsAndEveryKindWorks(t *testing.T) {
 	cfg := loadExample(t)
-	if got := strings.Join(cfg.KindNames(), ","); got != "signing-key,vendor-api-key,wrapping-key" {
+	if got := strings.Join(cfg.KindNames(), ","); got != "access-token,signing-key,vendor-api-key,wrapping-key" {
 		t.Fatalf("kinds = %s", got)
 	}
 	for _, kind := range cfg.Kinds {
@@ -32,6 +32,9 @@ func TestTheExampleLoadsAndEveryKindWorks(t *testing.T) {
 			if param == "version" {
 				given["version"] = []string{"1"}
 			}
+		}
+		if len(kind.Template.Params()) == 0 {
+			given = nil
 		}
 		names, err := kind.Names(given)
 		if err != nil {

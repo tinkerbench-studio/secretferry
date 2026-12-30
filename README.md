@@ -6,13 +6,14 @@ argument, a log line or an error message.
 **Documentation: <https://tinkerbench-studio.github.io/secretferry/>**
 
 Today that means **1Password → Cloudflare Secrets Store** or a **GitHub Actions or
-Dependabot secret** ([GitHub targets](#github-targets)), and new SSH deploy keys into
+Dependabot secret** ([GitHub targets](#github-targets)), **1Password → a command's
+environment** ([`run`](#secrets-for-a-command)), and new SSH deploy keys into
 **GitHub Actions environment secrets** ([`deploy-key`](#github-deploy-keys)). The tool is built around two plain
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
 
 - a **source** is where a value is read from or backed up to (1Password, standard input, a prompt);
-- a **target** is where a value is written (Cloudflare Secrets Store, or a GitHub Actions or
-  Dependabot secret).
+- a **target** is where a value goes (Cloudflare Secrets Store, a GitHub Actions or
+  Dependabot secret, or the environment of a command).
 
 It is one static binary with no runtime. Each project describes its own account, vault and
 naming convention in a `secretferry.json`; nothing project-specific is in the tool.
@@ -103,9 +104,10 @@ You also need:
   permission *Secrets Store: Edit*). If `wrangler` is on your `PATH` and you have run
   `wrangler login`, secretferry will borrow that login when no token is set; wrangler is never
   required, and that login may lack the permission. A project whose secrets all have a
-  [GitHub target](#github-targets) needs a GitHub token instead;
+  [GitHub target](#github-targets) needs a GitHub token instead, and one whose secrets are all
+  [for a command](#secrets-for-a-command) needs no token;
 - the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`, or `op.exe` under WSL),
-  signed in, for `provision`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
+  signed in, for `provision`, `run`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
 
 ## Getting help
 
@@ -128,7 +130,7 @@ None of these steps needs a token, the network or 1Password.
 
 ```sh
 # 1. An empty configuration, with your Cloudflare account (not needed if every secret
-#    has a GitHub target) and 1Password vault.
+#    has a target) and 1Password vault.
 secretferry config init --account 0123456789abcdef0123456789abcdef --vault Acme
 
 # 2. Describe a secret: what it is called, what its value must look like, and how to make it.
@@ -365,9 +367,9 @@ so.
 
 ## GitHub targets
 
-A secret with no `target` goes to Cloudflare Secrets Store. Give it one and `set`, `rotate`, `list`,
-`check` and `provision` use GitHub for it instead, with the same value sources, 1Password backup and
-read-back, and `--confirm` to replace. GitHub, like Cloudflare, never shows a stored value.
+A secret with no `target` goes to Cloudflare Secrets Store. Give it one of type `github` and `set`,
+`rotate`, `list`, `check` and `provision` use GitHub for it instead, with the same value sources,
+1Password backup and read-back, and `--confirm` to replace. GitHub, like Cloudflare, never shows a stored value.
 
 ```json
 {
@@ -400,7 +402,7 @@ secretferry rotate --name acme-packages-token --confirm acme-packages-token
 
 | Field | Meaning |
 | --- | --- |
-| `secrets[].target.type` | `github`. Leave `target` out for Cloudflare. |
+| `secrets[].target.type` | `github`. Leave `target` out for Cloudflare. (`env` is for [a command](#secrets-for-a-command).) |
 | `secrets[].target.repository` | `owner/name`. |
 | `secrets[].target.store` | `actions` (Actions secrets: an environment's, or the repository's own) or `dependabot` (the repository's Dependabot secrets). |
 | `secrets[].target.environment` | For `actions` only. Names the environment, which must already exist. Leave it out for a [repository secret](#repository-secrets). |
@@ -421,7 +423,7 @@ one) or *Dependabot secrets* (`dependabot`), read and write (read is enough for 
 
 `list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
 the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry
-with a target, such as a copy left behind by moving it to GitHub. Secrets Store is not
+with a GitHub target, such as a copy left behind by moving it to GitHub. Secrets Store is not
 asked when every secret has a target, so delete such a copy yourself after moving the last one.
 
 GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.
@@ -441,6 +443,39 @@ destination printed before the value is read says `no environment (a repository 
 and an environment's secret of the same name are two secrets, and a job in that environment gets
 the environment's. Organisation secrets are not supported. Repository secrets need a release later
 than v0.4.2.
+
+## Secrets for a command
+
+Some secrets are used by a command on your own machine, such as a Terraform provider's token. Give
+one a `target` of type `env`, naming the environment variable, and `run` hands it to the command:
+
+```json
+{
+  "onePassword": { "vault": "Acme" },
+  "secrets": [
+    {
+      "kind": "access-token",
+      "name": "acme-access-token",
+      "target": { "type": "env", "variable": "CLOUDFLARE_API_TOKEN" },
+      "value": { "rule": "printable" }
+    }
+  ]
+}
+```
+
+```sh
+secretferry run --name acme-access-token -- terraform plan
+```
+
+`variable` is letters, digits and underscores, not starting with a digit.
+
+The value is what the secret's 1Password item holds, whatever `source` says, so it is not typed into
+the shell, an argument or a file. With no item yet, `run` at a terminal asks for it, saves it and
+reads it back before the command starts. To change it, edit the item: `set`, `rotate` and
+`provision` refuse a secret with this target, and it has no `generate`. Repeat `--name` to give a
+command several. The command keeps the terminal and its exit status is secretferry's. It, and
+whatever it starts, can read the variable and print it, so run only what you would trust with the
+value. Needs a release later than v0.4.4.
 
 ## GitHub deploy keys
 
@@ -599,7 +634,7 @@ the `secrets[].target` fields under [GitHub targets](#github-targets).
 | `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`, and also makes `deploy-key` [use the key in 1Password](#keeping-the-key-in-1password); `prompt` and `stdin` do not apply to it. |
 | `cloudflare.accountId` | The 32-character account id, needed for secrets with no `target`. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
 | `cloudflare.scopes` | Which services may bind a new secret. Default `["workers"]`. |
-| `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and deploy keys kept in 1Password. |
+| `onePassword.vault` | The vault that holds backups. Needed by `provision`, `run`, the `1password` source and deploy keys kept in 1Password. |
 | `onePassword.itemTitle` | The title of a secret's or a deploy key's item; `{name}` is the secret's name, or `owner/repository/name` for a deploy key. Default `secretferry - {name}`. |
 | `secrets[].kind` | The short name `--secret` takes. `add-secret --kind` |
 | `secrets[].name` | A name template such as `acme-{env}-signing-key`. `add-secret --template` |
@@ -609,6 +644,7 @@ the `secrets[].target` fields under [GitHub targets](#github-targets).
 | `secrets[].generate` | `base64-32`, `base64url-32` or `p256-jwk`: how `provision` makes the key. Leave out for a key someone else issues. `add-secret --generate` |
 | `secrets[].defaults` | The values `provision` uses for a placeholder when `--param` gives none; one secret per combination. `add-secret --default <placeholder>=<value>`, once for each |
 | `secrets[].rotateWarning` | What replacing this secret loses, shown when `rotate` is not confirmed. `add-secret --rotate-warning` |
+| `secrets[].target` | Where the secret goes when not Cloudflare: [GitHub](#github-targets), or [a command](#secrets-for-a-command) as `{ "type": "env", "variable": "NAME" }`. By hand. |
 | `secrets[].createUrl` | The web page where a person makes the value, [opened before the prompt](#the-page-a-value-is-made-on). Any target. By hand. |
 
 ### The page a value is made on

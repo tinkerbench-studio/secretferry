@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -58,6 +59,9 @@ type Env struct {
 	// Random is where generated values come from; nil means crypto/rand.
 	Random  io.Reader
 	Version string
+	// Environ is this process's environment, and Exec runs a command with one, for `run`.
+	Environ func() []string
+	Exec    func(ctx context.Context, argv, variables []string) (int, error)
 	// OpenURL opens the page that makes an entry's value (config.Kind.CreatePage) in the
 	// browser before the value is asked for; nil means none is opened.
 	OpenURL func(address string) error
@@ -81,6 +85,8 @@ func DefaultEnv(version string) Env {
 		WranglerToken:   cloudflare.WranglerAuthToken,
 		GHToken:         github.CLIAuthToken,
 		Version:         version,
+		Environ:         os.Environ,
+		Exec:            execCommand,
 		OpenURL:         browser.Open,
 		Update: &update.Client{
 			BaseURL:    update.Releases,
@@ -136,6 +142,10 @@ func Run(args []string, env Env) int {
 	if errors.Is(err, errHelp) {
 		return 0
 	}
+	var status exitStatus
+	if errors.As(err, &status) {
+		return int(status)
+	}
 	if err != nil {
 		var known *ferry.Error
 		if errors.As(err, &known) {
@@ -146,8 +156,9 @@ func Run(args []string, env Env) int {
 		}
 		return 1
 	}
-	// The config commands need no network, and upgrade has just made its own check.
-	if args[0] != "config" && args[0] != "upgrade" {
+	// The config commands need no network, upgrade has just made its own check, and after run
+	// the last word is the command's.
+	if args[0] != "config" && args[0] != "upgrade" && args[0] != "run" {
 		offerUpgrade(context.Background(), env)
 	}
 	return 0
@@ -172,7 +183,7 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 	allowed, ok := commandFlags[command]
 	if !ok {
 		// The word is not quoted: it may be the value itself.
-		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, list, check, provision, deploy-key, config, upgrade and version. Run `secretferry --help` for what each does. %s", valueHint)
+		return nil, ferry.Errorf("Unknown command. The commands are set, rotate, run, list, check, provision, deploy-key, config, upgrade and version. Run `secretferry --help` for what each does. %s", valueHint)
 	}
 	opts, err := parseOptions(command, rest, allowed)
 	if errors.Is(err, errHelp) {
@@ -197,6 +208,8 @@ func dispatch(ctx context.Context, args []string, env Env) ([]string, error) {
 		return runSet(ctx, env, cfg, opts)
 	case "rotate":
 		return runRotate(ctx, env, cfg, opts)
+	case "run":
+		return runRun(ctx, env, cfg, opts)
 	case "list":
 		return runList(ctx, env, cfg)
 	case "check":
@@ -394,14 +407,21 @@ func fromItem(env Env, cfg *config.Config, kind *config.Kind, name string, dest 
 	if there {
 		return given{}, ferry.Errorf("The %s vault now has an item '%s', added while the value was asked for, so nothing was saved. Run this again to use that item.", vault.Vault, title)
 	}
-	notes := fmt.Sprintf("secretferry set --name %s --source 1password", name)
-	if err := vault.Create(title, v, notes); err != nil {
+	if err := vault.Create(title, v, itemNotes(kind, name)); err != nil {
 		return given{}, err
 	}
 	if back, _, err := vault.Get(title); err != nil || back != v {
 		return given{}, ferry.Errorf("The 1Password copy does not match; stopped before %s. Correct or remove the item '%s' in the %s vault before running this again.", dest.holder(), title, vault.Vault)
 	}
 	return given{raw: v, saved: fmt.Sprintf("Saved the value as '%s' in the %s vault, then read it back.", title, vault.Vault)}, nil
+}
+
+// itemNotes is the command that uses an item, kept in its notes.
+func itemNotes(kind *config.Kind, name string) string {
+	if kind.Target != nil && kind.Target.Type == config.TargetEnv {
+		return fmt.Sprintf("secretferry run --name %s -- <command>", name)
+	}
+	return fmt.Sprintf("secretferry set --name %s --source 1password", name)
 }
 
 // readItem is vault.Get for a caller that makes an item when there is none. A failed read does not
@@ -706,8 +726,9 @@ func runList(ctx context.Context, env Env, cfg *config.Config) ([]string, error)
 }
 
 // runCheck lists the secrets nothing in the configuration would have let this tool write: in
-// Secrets Store those no name template of a secret without a target produces, and in each GitHub
-// store those no target or deploy key names.
+// Secrets Store those no name template produces and those of a secret with a GitHub target, and
+// in each GitHub store those no target or deploy key names. A name of a secret for a command is
+// left alone.
 func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error) {
 	t := &targets{env: env, cfg: cfg}
 	var lines, failures []string
@@ -725,7 +746,7 @@ func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error
 			switch kind, _, ok := cfg.Match(name); {
 			case !ok:
 				strays = append(strays, name)
-			case kind.Target != nil:
+			case kind.Target != nil && kind.Target.Type == config.TargetGitHub:
 				// Such as the copy left behind when a secret was moved to GitHub.
 				moved = append(moved, name)
 			}
@@ -846,6 +867,9 @@ type options struct {
 	// set
 	autoGenerate bool
 
+	// run: what follows --
+	command []string
+
 	// deploy-key
 	key     string
 	replace bool
@@ -868,6 +892,7 @@ var commandFlags = map[string][]string{
 	"list":      {"config"},
 	"check":     {"config"},
 	"provision": {"config", "name", "secret", "param"},
+	"run":       {"config", "name"},
 
 	"deploy-key": {"config", "key", "source", "auto-generate", "replace", "check"},
 
@@ -946,6 +971,13 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 		}
 	}
 
+	// What follows -- is the command run starts, with options of its own.
+	var after []string
+	if command == "run" {
+		if i := slices.Index(args, "--"); i >= 0 {
+			args, after = args[:i], args[i+1:]
+		}
+	}
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil, errHelp
@@ -956,7 +988,7 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 		return nil, ferry.Errorf("Unexpected word. %s", valueHint)
 	}
 
-	opts := &options{params: map[string][]string{}, autoGenerate: autoGenerate, replace: replace, check: check}
+	opts := &options{params: map[string][]string{}, command: after, autoGenerate: autoGenerate, replace: replace, check: check}
 	once := func(flagName string, l listFlag) (string, error) {
 		if len(l.values) > 1 {
 			return "", ferry.Errorf("--%s was given more than once.", flagName)
@@ -1006,7 +1038,7 @@ func parseOptions(command string, args []string, allowed []string) (*options, er
 		return nil, ferry.Errorf("That is not a source; the sources are %s.", strings.Join(config.Sources, ", "))
 	}
 	opts.names = names.values
-	if command != "provision" && len(names.values) > 1 {
+	if command != "provision" && command != "run" && len(names.values) > 1 {
 		return nil, ferry.Errorf("--name was given more than once.")
 	}
 	for _, p := range params.values {

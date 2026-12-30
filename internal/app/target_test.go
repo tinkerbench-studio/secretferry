@@ -450,7 +450,10 @@ func TestTheExampleShowsGitHubTargetsAndKeepsTheRest(t *testing.T) {
 		return file
 	}
 	real := read(h.config)
-	real["secrets"] = slices.DeleteFunc(real["secrets"].([]any), func(s any) bool { return s.(map[string]any)["target"] != nil })
+	real["secrets"] = slices.DeleteFunc(real["secrets"].([]any), func(s any) bool {
+		target, _ := s.(map[string]any)["target"].(map[string]any)
+		return target["type"] == "github"
+	})
 	a, _ := json.Marshal(real)
 	b, _ := json.Marshal(read(example))
 	if string(a) != string(b) {

@@ -35,7 +35,7 @@ var (
 )
 
 // targetNote is what every command that writes a secret says about targets.
-const targetNote = "A secret with a \"target\" in the configuration goes to GitHub instead, as an Actions secret (of the repository, or of one environment) or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Secrets, Environments or Dependabot secrets, read and write."
+const targetNote = "A secret with a GitHub \"target\" in the configuration goes to GitHub instead, as an Actions secret (of the repository, or of one environment) or a Dependabot secret. That needs GH_TOKEN, GITHUB_TOKEN or a gh CLI that is signed in: the repo scope, or for a fine-grained token the repository permission Secrets, Environments or Dependabot secrets, read and write. One with an env target is refused: it is written nowhere, and run gives it to a command."
 
 // destinationNote is what set and rotate print before they read a value.
 const destinationNote = "Before the value is read, the destination and the configuration file that names it are printed to standard error. Check them: a secretferry.json found in a parent directory may not be the one you meant."
@@ -101,6 +101,24 @@ var commandDocs = []commandDoc{
 		},
 	},
 	{
+		name:    "run",
+		summary: "Run a command with secrets from 1Password in its environment.",
+		usage:   []string{"secretferry run --name <name> [--name <name> ...] -- <command> [<argument> ...]"},
+		flags: []flagDoc{
+			docConfig,
+			{"name", "name", "A secret whose target.type is env. Repeat to give the command several."},
+		},
+		notes: []string{
+			"For secrets a command on this machine uses, such as a Terraform provider's token. Each value is read from the secret's 1Password item and given to the command, and to nothing else, in the environment variable its target names, so it is not typed into the shell, an argument or a file. The command keeps this terminal, and its exit status is secretferry's.",
+			"If the vault has no item, a person at a terminal is asked for the value, which is saved as the item and read back before the command starts. To change a value, edit its item.",
+			"The command and whatever it starts can read the variable, and can print it: run only what you would trust with the value. Which secrets are given, as what, and the configuration file that says so are printed to standard error first.",
+			"Needs onePassword.vault in the configuration and the 1Password CLI (op) signed in.",
+		},
+		examples: []string{
+			"secretferry run --name acme-access-token -- terraform plan",
+		},
+	},
+	{
 		name:    "list",
 		summary: "List the secrets in the store: names only, sorted.",
 		usage:   []string{"secretferry list"},
@@ -117,8 +135,9 @@ var commandDocs = []commandDoc{
 		usage:   []string{"secretferry check"},
 		flags:   []flagDoc{docConfig},
 		notes: []string{
-			"In Secrets Store those are the names no name template produces, and those of a secret with a target (Secrets Store is not asked when every secret has a target); in each GitHub store a target names, the secrets that no target and no deploy key sets. Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
-			"A secret with a \"target\" in the configuration is checked on GitHub. " + readTargetNote,
+			"In Secrets Store those are the names no name template produces, and those of a secret with a GitHub target (Secrets Store is not asked when every secret has a target); in each GitHub store a target names, the secrets that no target and no deploy key sets. Exits 1 and lists them if there are any: they are secrets this tool would not have let you write, such as one under another project's name or a typo.",
+			"A secret with a GitHub \"target\" in the configuration is checked on GitHub. " + readTargetNote,
+			"A secret with an env target is left alone.",
 		},
 		examples: []string{"secretferry check"},
 	},
@@ -235,7 +254,7 @@ var commandDocs = []commandDoc{
 		notes: []string{
 			"Looks up the latest release and, if it is newer, asks before doing anything. It downloads the archive for this platform, checks it against the release's checksums.txt and replaces the running program; if anything fails, the program is left as it was. It needs a terminal to ask in, and a release build.",
 			"On Windows the old program may be left beside the new one as secretferry.exe.old, which you can delete once no secretferry is running from it; the next upgrade removes it. An upgrade is refused while an older secretferry is still running from that file: close it and try again. If another upgrade has already put the same release in place, this one counts as done.",
-			"The other commands that reach the network, and version, make the same check by themselves: after they succeed, at a terminal, at most once a day, and silently if it fails. There is no check when the time of the last one cannot be kept in your user cache directory. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.",
+			"The other commands that reach the network, except run, and version, make the same check by themselves: after they succeed, at a terminal, at most once a day, and silently if it fails. There is no check when the time of the last one cannot be kept in your user cache directory. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.",
 		},
 		examples: []string{"secretferry upgrade"},
 	},
@@ -344,12 +363,12 @@ func configHelp() string {
 func overview() string {
 	var b strings.Builder
 	b.WriteString("secretferry moves a secret from where it is kept (1Password) to where it is used\n")
-	b.WriteString("(Cloudflare Secrets Store, or a GitHub Actions or Dependabot secret), without the\n")
+	b.WriteString("(Cloudflare Secrets Store, a GitHub Actions or Dependabot secret, or a command), without the\n")
 	b.WriteString("value ever being an argument, a log line or an error message. It also makes SSH\n")
 	b.WriteString("deploy keys for GitHub Actions.\n\n")
 	b.WriteString("Usage:\n  secretferry <command> [options]\n\nCommands:\n")
 	rows := [][2]string{}
-	for _, name := range []string{"set", "rotate", "list", "check", "provision", "deploy-key"} {
+	for _, name := range []string{"set", "rotate", "run", "list", "check", "provision", "deploy-key"} {
 		d, _ := docFor(name)
 		rows = append(rows, [2]string{name, d.summary})
 	}
@@ -387,7 +406,8 @@ Environment:
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 
-Exit status: 0 on success, 1 on an error, 2 when run with no arguments.
+Exit status: 0 on success, 1 on an error, 2 when run with no arguments. Once run
+has started its command, the status is the command's.
 `)
 	return strings.TrimRight(b.String(), "\n")
 }
