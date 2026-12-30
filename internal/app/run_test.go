@@ -81,6 +81,10 @@ func TestRunSavesAValueThatIsNotIn1PasswordYet(t *testing.T) {
 	if !strings.Contains(h.stderr.String(), "Saved the value as") {
 		t.Errorf("stderr %q", h.stderr.String())
 	}
+	// The item's note names the command that uses it: set refuses this secret.
+	if !strings.Contains(strings.Join(h.opStdin, ""), "secretferry run --name "+runName+" -- ") {
+		t.Error("the item's note does not name run")
+	}
 	h.assertNeverShown(runValue)
 }
 
@@ -103,7 +107,7 @@ func TestRunDoesNotStartTheCommandWithoutEveryValue(t *testing.T) {
 		"not a terminal":  {func(h *harness) { h.env.StdinIsTerminal = func() bool { return false } }, "Run this at a terminal"},
 		"nothing typed":   {func(*harness) {}, "nothing was saved"},
 		"signed out":      {func(h *harness) { h.opSignedOut = true }, "not signed in"},
-		"breaks the rule": {func(h *harness) { h.items["secretferry - "+runName] = "two words" }, ""},
+		"breaks the rule": {func(h *harness) { h.items["secretferry - "+runName] = "two words" }, "printable"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, r := runHarness(t, runOnly, 0)
@@ -120,7 +124,7 @@ func TestRunDoesNotStartTheCommandWithoutEveryValue(t *testing.T) {
 
 func TestRunRefusesWhatItCannotDo(t *testing.T) {
 	const second = `{"kind": "other-token", "name": "acme-other-token", "value": {"rule": "printable"},
-	  "target": {"type": "env", "variable": "CLOUDFLARE_API_TOKEN"}}`
+	  "target": {"type": "env", "variable": "cloudflare_api_token"}}`
 	configuration := `{"onePassword": {"vault": "Acme"}, "secrets": [` + runEntry + `,` + second + `,` + depEntry + `]}`
 	for name, tc := range map[string]struct {
 		args []string
@@ -182,8 +186,9 @@ func TestListAndCheckLeaveASecretForACommandAlone(t *testing.T) {
 
 func TestATargetForACommandIsCheckedOnLoad(t *testing.T) {
 	for name, tc := range map[string]struct{ entry, says string }{
-		"no variable": {`"target": {"type": "env"}`, "target.variable"},
-		"lower case":  {`"target": {"type": "env", "variable": "token"}`, "target.variable"},
+		"no variable":    {`"target": {"type": "env"}`, "target.variable"},
+		"leading digit":  {`"target": {"type": "env", "variable": "1TOKEN"}`, "target.variable"},
+		"an equals sign": {`"target": {"type": "env", "variable": "A=B"}`, "target.variable"},
 		"a GitHub field": {
 			`"target": {"type": "env", "variable": "TOKEN", "repository": "acme/widgets"}`, "only a variable",
 		},
@@ -193,6 +198,23 @@ func TestATargetForACommandIsCheckedOnLoad(t *testing.T) {
 			h, _ := runHarness(t, `{"secrets": [{"kind": "a", "name": "a", "value": {"rule": "any"}, `+tc.entry+`}]}`, 0)
 			h.refused([]string{tc.says}, "config", "validate")
 		})
+	}
+}
+
+func TestATargetForACommandTakesALowerCaseVariable(t *testing.T) {
+	h, _ := runHarness(t, `{"secrets": [{"kind": "a", "name": "a", "value": {"rule": "any"},
+	  "target": {"type": "env", "variable": "TF_VAR_api_token"}}]}`, 0)
+	h.ok("config", "validate")
+}
+
+func TestCheckSaysALeftoverCopyIsForRun(t *testing.T) {
+	const cloud = `{"kind": "cloud", "name": "acme-cloud-key", "value": {"rule": "any"}}`
+	h, _ := runHarness(t, `{"cloudflare": {"accountId": "`+strings.Repeat("a", 32)+`"}, "secrets": [`+runEntry+`,`+cloud+`]}`, 0)
+	h.envVars["CLOUDFLARE_API_TOKEN"] = "tok"
+	h.api.Seed(runName, "x")
+	h.refused([]string{"belong to an env target"}, "check")
+	if out := h.stdout.String(); !strings.Contains(out, "for `secretferry run`:\n  "+runName) || strings.Contains(out, "GitHub") {
+		t.Errorf("stdout %q", out)
 	}
 }
 

@@ -253,7 +253,7 @@ var commandDocs = []commandDoc{
 		notes: []string{
 			"Looks up the latest release and, if it is newer, asks before doing anything. It downloads the archive for this platform, checks it against the release's checksums.txt and replaces the running program; if anything fails, the program is left as it was. It needs a terminal to ask in, and a release build.",
 			"On Windows the old program may be left beside the new one as secretferry.exe.old, which you can delete once no secretferry is running from it; the next upgrade removes it. An upgrade is refused while an older secretferry is still running from that file: close it and try again. If another upgrade has already put the same release in place, this one counts as done.",
-			"The other commands that reach the network, and version, make the same check by themselves: after they succeed, at a terminal, at most once a day, and silently if it fails. There is no check when the time of the last one cannot be kept in your user cache directory. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.",
+			"The other commands that reach the network, except run, and version, make the same check by themselves: after they succeed, at a terminal, at most once a day, and silently if it fails. There is no check when the time of the last one cannot be kept in your user cache directory. Set SECRETFERRY_NO_UPDATE_CHECK to turn that off.",
 		},
 		examples: []string{"secretferry upgrade"},
 	},
@@ -405,7 +405,8 @@ Environment:
   SECRETFERRY_NO_UPDATE_CHECK
                           Set to anything to stop the check for a newer release.
 
-Exit status: 0 on success, 1 on an error, 2 when run with no arguments.
+Exit status: 0 on success, 1 on an error, 2 when run with no arguments. Once run
+has started its command, the status is the command's.
 `)
 	return strings.TrimRight(b.String(), "\n")
 }

@@ -137,13 +137,16 @@ func (t *Target) validate() error {
 	return nil
 }
 
+// variableRe is an environment variable's name. Lower case is allowed: Terraform reads TF_VAR_<name>.
+var variableRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 func (t *Target) validateEnv() error {
 	switch {
 	case t.Repository != "" || t.Store != "" || t.Secret != "" || t.Scopes != nil ||
 		t.Environment != "" || t.emptyEnvironment || t.nullEnvironment:
 		return ferry.Errorf("a target of type %s has only a variable", TargetEnv)
-	case !secretNameRe.MatchString(t.Variable):
-		return ferry.Errorf("target.variable must be upper-case letters, digits and underscores, not starting with a digit")
+	case !variableRe.MatchString(t.Variable):
+		return ferry.Errorf("target.variable must be letters, digits and underscores, not starting with a digit")
 	}
 	return nil
 }

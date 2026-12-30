@@ -407,14 +407,21 @@ func fromItem(env Env, cfg *config.Config, kind *config.Kind, name string, dest 
 	if there {
 		return given{}, ferry.Errorf("The %s vault now has an item '%s', added while the value was asked for, so nothing was saved. Run this again to use that item.", vault.Vault, title)
 	}
-	notes := fmt.Sprintf("secretferry set --name %s --source 1password", name)
-	if err := vault.Create(title, v, notes); err != nil {
+	if err := vault.Create(title, v, itemNotes(kind, name)); err != nil {
 		return given{}, err
 	}
 	if back, _, err := vault.Get(title); err != nil || back != v {
 		return given{}, ferry.Errorf("The 1Password copy does not match; stopped before %s. Correct or remove the item '%s' in the %s vault before running this again.", dest.holder(), title, vault.Vault)
 	}
 	return given{raw: v, saved: fmt.Sprintf("Saved the value as '%s' in the %s vault, then read it back.", title, vault.Vault)}, nil
+}
+
+// itemNotes is the command that uses an item, kept in its notes.
+func itemNotes(kind *config.Kind, name string) string {
+	if kind.Target != nil && kind.Target.Type == config.TargetEnv {
+		return fmt.Sprintf("secretferry run --name %s -- <command>", name)
+	}
+	return fmt.Sprintf("secretferry set --name %s --source 1password", name)
 }
 
 // readItem is vault.Get for a caller that makes an item when there is none. A failed read does not
@@ -733,17 +740,19 @@ func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error
 		if err != nil {
 			return nil, err
 		}
-		var strays, moved []string
+		var strays, moved, local []string
 		for _, name := range names {
 			switch kind, _, ok := cfg.Match(name); {
 			case !ok:
 				strays = append(strays, name)
+			case kind.Target != nil && kind.Target.Type == config.TargetEnv:
+				local = append(local, name)
 			case kind.Target != nil:
 				// Such as the copy left behind when a secret was moved to GitHub.
 				moved = append(moved, name)
 			}
 		}
-		if len(strays) == 0 && len(moved) == 0 {
+		if len(strays) == 0 && len(moved) == 0 && len(local) == 0 {
 			lines = append(lines, fmt.Sprintf("All %d secrets in the store follow the naming convention.", len(names)))
 		}
 		if len(strays) > 0 {
@@ -759,6 +768,13 @@ func runCheck(ctx context.Context, env Env, cfg *config.Config) ([]string, error
 				lines = append(lines, "  "+name)
 			}
 			failures = append(failures, fmt.Sprintf("%d of %d secrets in Secrets Store belong to a GitHub target.", len(moved), len(names)))
+		}
+		if len(local) > 0 {
+			lines = append(lines, "These secrets are in Secrets Store, but the configuration keeps them for `secretferry run`:")
+			for _, name := range local {
+				lines = append(lines, "  "+name)
+			}
+			failures = append(failures, fmt.Sprintf("%d of %d secrets in Secrets Store belong to an env target.", len(local), len(names)))
 		}
 	}
 	for _, listing := range githubListings(cfg) {

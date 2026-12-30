@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/tinkerbench-studio/secretferry/internal/config"
@@ -55,10 +56,12 @@ func runRun(ctx context.Context, env Env, cfg *config.Config, opts *options) ([]
 		if kind.Target == nil || kind.Target.Type != config.TargetEnv {
 			return nil, ferry.Errorf("%s is not for a command: run takes a secret whose target.type is %q.", name, config.TargetEnv)
 		}
-		if taken[kind.Target.Variable] {
+		// Windows holds one variable for names that differ only in case.
+		variable := strings.ToUpper(kind.Target.Variable)
+		if taken[variable] {
 			return nil, ferry.Errorf("Two of those secrets are given as %s; name one of them.", kind.Target.Variable)
 		}
-		taken[kind.Target.Variable] = true
+		taken[variable] = true
 		kinds[i] = kind
 	}
 

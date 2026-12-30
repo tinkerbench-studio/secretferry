@@ -19,6 +19,7 @@
 an argument, a log line or an error message.</p>
 <ul class="routes">
 <li><strong>1Password, a prompt or standard input</strong> <span aria-label="to">→</span> Cloudflare Secrets Store, or a GitHub Actions or Dependabot secret</li>
+<li><strong>1Password</strong> <span aria-label="to">→</span> a command's environment (<a href="configuration.html#command"><code>run</code></a>)</li>
 <li><strong>A new SSH deploy key</strong> <span aria-label="to">→</span> a GitHub Actions environment secret</li>
 </ul>
 <p>It is one static binary with no runtime. Each project describes its own account, vault and naming
@@ -27,7 +28,7 @@ convention in a <code>secretferry.json</code>; nothing project-specific is in th
 <h2 id="ideas"><a href="#ideas">Two plain ideas</a></h2>
 <ul>
 <li>A <strong>source</strong> is where a value is read from or backed up to: 1Password, standard input, a prompt.</li>
-<li>A <strong>target</strong> is where a value is written: Cloudflare Secrets Store, or a GitHub Actions (repository or environment) or Dependabot secret.</li>
+<li>A <strong>target</strong> is where a value goes: Cloudflare Secrets Store, a GitHub Actions (repository or environment) or Dependabot secret, or the environment of a command.</li>
 </ul>
 <h2 id="next"><a href="#next">Where to go</a></h2>
 <ul class="cards">

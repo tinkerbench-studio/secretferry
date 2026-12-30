@@ -12,8 +12,8 @@ environment** ([`run`](#secrets-for-a-command)), and new SSH deploy keys into
 ideas so that other sources and targets (AWS Secrets Manager, for one) can be added later:
 
 - a **source** is where a value is read from or backed up to (1Password, standard input, a prompt);
-- a **target** is where a value is written (Cloudflare Secrets Store, or a GitHub Actions or
-  Dependabot secret).
+- a **target** is where a value goes (Cloudflare Secrets Store, a GitHub Actions or
+  Dependabot secret, or the environment of a command).
 
 It is one static binary with no runtime. Each project describes its own account, vault and
 naming convention in a `secretferry.json`; nothing project-specific is in the tool.
@@ -104,9 +104,10 @@ You also need:
   permission *Secrets Store: Edit*). If `wrangler` is on your `PATH` and you have run
   `wrangler login`, secretferry will borrow that login when no token is set; wrangler is never
   required, and that login may lack the permission. A project whose secrets all have a
-  [GitHub target](#github-targets) needs a GitHub token instead;
+  [GitHub target](#github-targets) needs a GitHub token instead, and one whose secrets are all
+  [for a command](#secrets-for-a-command) needs no token;
 - the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`, or `op.exe` under WSL),
-  signed in, for `provision`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
+  signed in, for `provision`, `run`, `--source 1password` and `--auto-generate`, and a deploy key kept in 1Password.
 
 ## Getting help
 
@@ -422,7 +423,7 @@ one) or *Dependabot secrets* (`dependabot`), read and write (read is enough for 
 
 `list` prints every secret's name in each GitHub store a target names, under a heading. `check` flags
 the ones there that no target and no deploy key sets, and in Secrets Store any that belongs to an entry
-with a target, such as a copy left behind by moving it to GitHub. Secrets Store is not
+with a target, such as a copy left behind by moving it to GitHub or to a [command](#secrets-for-a-command). Secrets Store is not
 asked when every secret has a target, so delete such a copy yourself after moving the last one.
 
 GitHub targets have been tested against a fake of the GitHub API, **not against GitHub itself**.
@@ -465,6 +466,8 @@ one a `target` of type `env`, naming the environment variable, and `run` hands i
 ```sh
 secretferry run --name acme-access-token -- terraform plan
 ```
+
+`variable` is letters, digits and underscores, not starting with a digit.
 
 The value is what the secret's 1Password item holds, whatever `source` says, so it is not typed into
 the shell, an argument or a file. With no item yet, `run` at a terminal asks for it, saves it and
@@ -631,7 +634,7 @@ the `secrets[].target` fields under [GitHub targets](#github-targets).
 | `source` | Where `set` and `rotate` read a value from when `--source` is not given: `prompt` (default), `stdin` or `1password`. `1password` needs `onePassword.vault`, and also makes `deploy-key` [use the key in 1Password](#keeping-the-key-in-1password); `prompt` and `stdin` do not apply to it. |
 | `cloudflare.accountId` | The 32-character account id, needed for secrets with no `target`. `CLOUDFLARE_ACCOUNT_ID` overrides it. |
 | `cloudflare.scopes` | Which services may bind a new secret. Default `["workers"]`. |
-| `onePassword.vault` | The vault that holds backups. Needed by `provision`, the `1password` source and deploy keys kept in 1Password. |
+| `onePassword.vault` | The vault that holds backups. Needed by `provision`, `run`, the `1password` source and deploy keys kept in 1Password. |
 | `onePassword.itemTitle` | The title of a secret's or a deploy key's item; `{name}` is the secret's name, or `owner/repository/name` for a deploy key. Default `secretferry - {name}`. |
 | `secrets[].kind` | The short name `--secret` takes. `add-secret --kind` |
 | `secrets[].name` | A name template such as `acme-{env}-signing-key`. `add-secret --template` |
